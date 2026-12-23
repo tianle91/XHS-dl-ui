@@ -1,0 +1,9 @@
+/.backend/
+/.venv/
+/Downloads/
+/.env
+__pycache__/
+*.py[cod]
+.DS_Store
+/cookies.txt
+/links.txt
