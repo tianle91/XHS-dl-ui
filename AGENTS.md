@@ -3,6 +3,12 @@
 Contributor notes for XHS-dl-ui. See the [usage guide](docs/usage.md) for
 features and the [architecture notes](docs/architecture.md) for request and data flow.
 
+## Git workflow
+
+Make repository changes on a separate branch and open a pull request against
+`main`. Push updates to the pull request branch. Merge changes into `main`
+through the pull request.
+
 ## The two rules
 
 ### 1. Keep the upstream engine separate
