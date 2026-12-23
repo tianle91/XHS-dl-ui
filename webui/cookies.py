@@ -40,7 +40,6 @@ def parse_cookies_txt(content: str) -> CookieJar:
             or secure not in {"TRUE", "FALSE"}
             or (subdomains == "TRUE") != domain.startswith(".")
             or not path.startswith("/")
-            or not fullmatch(r"[!#$%&'*+\-.^_`|~0-9a-zA-Z]+", name)
             or ";" in value
             or (expires and not expires.isascii())
             or (expires and not expires.isdigit())

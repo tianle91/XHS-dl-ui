@@ -227,15 +227,15 @@ class BatchOptions(BaseModel):
     # always named after the link.
     name_fields: list[str] = Field(default_factory=lambda: ["publish_time", "author", "title"])
     date_format: str = DEFAULT_DATE_FORMAT
-    image_format: str = "JPEG"
+    image_format: str = "AUTO"
     video_preference: str = "resolution"
 
-    # Download toggles
+    # The browser relies on these defaults. API clients can override them.
     image_download: bool = True
     video_download: bool = True
-    live_download: bool = False
-    write_mtime: bool = False
-    include_metadata: bool = False  # write metadata.json alongside the files
+    live_download: bool = True
+    write_mtime: bool = True
+    include_metadata: bool = True  # write metadata.json alongside the files
 
     # Network / auth
     cookie: str = ""
@@ -328,9 +328,8 @@ def looks_like_xhs_link(token: str) -> bool:
     """Whether ``token`` matches a shape ``extract_links`` knows about.
 
     Reuses the engine's own URL regexes so recognition stays one source of
-    truth. Used when ``extract_links`` returns nothing: real prose is dropped
-    from the job total; a token the engine would have tried to handle is a
-    failure the user can retry.
+    truth. Prose is dropped from the job total before folder parsing. Tokens
+    the engine recognises can be tracked and retried individually.
     """
     return bool(
         XHS.SHORT.search(token)

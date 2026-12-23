@@ -5,4 +5,7 @@ services:
     ports:
       - "127.0.0.1:5557:5557"
     volumes:
-      - ./Downloads:/downloads
+      - downloads:/downloads
+
+volumes:
+  downloads:

@@ -151,6 +151,32 @@ class JobTest(unittest.TestCase):
 
 
 class EngineKwargsTest(unittest.TestCase):
+    def test_links_only_use_the_web_ui_download_defaults(self) -> None:
+        batch = BatchOptions(links="https://xhslink.com/o/example")
+        options = batch.engine_kwargs(Path("/tmp/work"))
+        self.assertEqual(options["image_format"], "AUTO")
+        self.assertEqual(options["video_preference"], "resolution")
+        self.assertTrue(options["image_download"])
+        self.assertTrue(options["video_download"])
+        self.assertTrue(options["live_download"])
+        self.assertTrue(options["write_mtime"])
+        self.assertTrue(batch.include_metadata)
+        self.assertFalse(batch.overwrite)
+
+    def test_explicit_api_overrides_take_precedence(self) -> None:
+        batch = BatchOptions(
+            links="https://xhslink.com/o/example",
+            image_format="JPEG",
+            live_download=False,
+            write_mtime=False,
+            include_metadata=False,
+        )
+        options = batch.engine_kwargs(Path("/tmp/work"))
+        self.assertEqual(options["image_format"], "JPEG")
+        self.assertFalse(options["live_download"])
+        self.assertFalse(options["write_mtime"])
+        self.assertFalse(batch.include_metadata)
+
     def test_uses_current_chrome_profile(self) -> None:
         kwargs = BatchOptions(links="x").engine_kwargs(Path("/tmp/work"))
         self.assertEqual(kwargs["impersonate"], "chrome")
