@@ -48,3 +48,14 @@ PYTHONPATH="$PWD/.backend" .venv/bin/python -m unittest discover tests
 ```
 
 The [architecture notes](docs/architecture.md) describe the engine integration. To update the engine, change the revision in [`fetch_backend.sh`](scripts/fetch_backend.sh), move the existing `.backend` checkout aside, and rerun local setup and the tests. Rebuild the Docker image to pick up the new revision.
+
+## License
+
+XHS-dl-ui is licensed under the [GNU General Public License, version 3](LICENSE).
+It uses the original [XHS-Downloader](https://github.com/JoeanAmier/XHS-Downloader)
+engine by JoeanAmier under the same license. Retain upstream copyright and license
+notices when redistributing the engine.
+
+If you publish a prebuilt Docker image, make its corresponding source available
+alongside the image. Include the app source for that release, the source for the
+exact upstream engine revision, and the scripts used to build the image.
