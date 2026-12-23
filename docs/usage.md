@@ -150,32 +150,8 @@ The resolved path is shown at the top of the page.
 
 On Linux, the container writes as UID `1000` and GID `1000`. If your host
 account uses different IDs, grant UID `1000` or GID `1000` write access to the
-download folder, or use the [named-volume Compose file](../compose.volume.yaml).
-
-### Updating a named-volume deployment
-
-If you're keeping your existing `compose.yaml`, run `docker compose pull` and
-`docker compose up -d` as usual. If you're upgrading a checkout whose Compose
-file previously used the named volume, use `compose.volume.yaml` from the same
-project directory and with the same project name. That selects the existing
-`downloads` volume.
-
-```sh
-docker compose -f compose.volume.yaml pull
-docker compose -f compose.volume.yaml up -d
-```
-
-To switch to a host directory, first copy the existing files from the running
-container. Use the same Compose file and project name you used to start it.
-
-```sh
-mkdir -p Downloads
-docker compose cp xhs-dl-ui:/downloads/. ./Downloads/
-```
-
-Then use the current `compose.yaml` and run `docker compose up -d`.
-Use one instance per download directory. Files persist across restarts, and
-the active queue and logs are held in memory.
+download folder. Use one instance per download directory. Files persist across
+restarts, and the active queue and logs are held in memory.
 
 ### Image versions and remote access
 

@@ -85,27 +85,20 @@ jobs:
           done
 
           deployment=$(mktemp -d)
-          cp compose.yaml compose.volume.yaml "$deployment/"
+          cp compose.yaml "$deployment/"
           cd "$deployment"
-          printf 'services:\n  xhs-dl-ui:\n    image: %s\n' "$IMAGE:$RELEASE_TAG" > test-image.yaml
-          named=(docker compose -f compose.volume.yaml -f test-image.yaml)
-          host=(docker compose -f compose.yaml -f test-image.yaml)
-          "${named[@]}" pull
-          trap '"${named[@]}" down --volumes' EXIT
-          "${named[@]}" up -d
+          printf 'services:\n  xhs-dl-ui:\n    image: %s\n' "$IMAGE:$RELEASE_TAG" > compose.override.yaml
+          mkdir Downloads
+          sudo chown 1000:1000 Downloads
+          trap 'docker compose down' EXIT
+          docker compose up -d
           curl --fail --silent --show-error --retry 15 --retry-all-errors --retry-delay 1 --max-time 3 \
             http://127.0.0.1:5557/api/fields \
             | jq -e '.download_dir == "/downloads"'
 
-          "${named[@]}" config --format json \
-            | jq -e 'any(.services["xhs-dl-ui"].volumes[]; .type == "volume" and .source == "downloads" and .target == "/downloads")'
-          "${named[@]}" exec -T xhs-dl-ui python -c 'from pathlib import Path; Path("/downloads/named-test").touch()'
-          mkdir Downloads
-          sudo chown 1000:1000 Downloads
-          "${host[@]}" run --rm --no-deps -T xhs-dl-ui \
+          docker compose exec -T xhs-dl-ui \
             python -c 'from pathlib import Path; Path("/downloads/bind-test").touch()'
           test -f Downloads/bind-test
-          "${named[@]}" exec -T xhs-dl-ui test -f /downloads/named-test
 
       - name: Promote the verified image
         run: docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE:$RELEASE_TAG"
@@ -116,4 +109,4 @@ jobs:
         run: |
           gh release create "$RELEASE_TAG" --verify-tag --title "$RELEASE_TAG" \
             --notes "Docker image: \`$IMAGE:$RELEASE_TAG\`" \
-            compose.yaml compose.volume.yaml "$RUNNER_TEMP/xhs-dl-ui-$RELEASE_TAG-source.tar.gz"
+            compose.yaml "$RUNNER_TEMP/xhs-dl-ui-$RELEASE_TAG-source.tar.gz"
