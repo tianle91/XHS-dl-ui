@@ -6,12 +6,26 @@ The UI runs the original [XHS-Downloader](https://github.com/JoeanAmier/XHS-Down
 
 ## Docker Compose
 
-For a new installation, run these commands in a new directory on your Docker host. The [latest release](https://github.com/tianle91/XHS-dl-ui/releases/latest) includes a Compose file that saves downloads directly to `./Downloads`. The GHCR image is public.
+For a new installation, save this as `compose.yaml` in a new directory on your Docker host. It uses the public GHCR image and saves downloads directly to `./Downloads`.
+
+```yaml
+services:
+  xhs-dl-ui:
+    image: "${XHS_IMAGE:-ghcr.io/tianle91/xhs-dl-ui:latest}"
+    restart: unless-stopped
+    ports:
+      - "${XHS_BIND_HOST:-127.0.0.1}:${XHS_PORT:-5557}:5557"
+    volumes:
+      - "${XHS_DOWNLOADS:-./Downloads}:/downloads"
+
+volumes:
+  downloads:
+```
+
+From that directory, create the download folder and start the app.
 
 ```sh
 mkdir -p Downloads
-curl -fL https://github.com/tianle91/XHS-dl-ui/releases/latest/download/compose.host.yaml -o compose.yaml
-docker compose pull
 docker compose up -d
 ```
 
@@ -23,7 +37,7 @@ Open [http://localhost:5557](http://localhost:5557). Compose binds the port to l
 
 The container saves files in `/downloads`. The new-install file binds that path to `./Downloads` on the host. On Linux, make that folder writable by UID `1000` or GID `1000`, the container's default user and group.
 
-Existing named-volume deployments can upgrade in the same project directory with `docker compose pull` and `docker compose up -d`. The release asset named `compose.yaml` still defaults to the `downloads` named volume if you need a replacement file. You can also select that volume explicitly with `XHS_DOWNLOADS=downloads`.
+Existing named-volume deployments can upgrade in the same project directory with `docker compose pull` and `docker compose up -d`. The [release asset named `compose.yaml`](https://github.com/tianle91/XHS-dl-ui/releases/latest/download/compose.yaml) still defaults to the `downloads` named volume if you need a replacement file. You can also select that volume explicitly with `XHS_DOWNLOADS=downloads`.
 
 To choose a different host folder, create it and set `XHS_DOWNLOADS` in `.env` next to your Compose file. Prefix relative host paths with `./` or use an absolute path.
 
