@@ -186,11 +186,13 @@ revision.
 
 ```sh
 docker build -t xhs-dl-ui:local .
-XHS_IMAGE=xhs-dl-ui:local docker compose up -d --pull never
 ```
 
+Set `image: xhs-dl-ui:local` in your local `compose.yaml` before running
+`docker compose up -d --pull never`.
+
 Pushing a version tag publishes Linux `amd64` and `arm64` images to GHCR. The
-[release workflow](../.github/workflows/publish-image.yml) attaches both Compose
-files and a source archive. If you redistribute a prebuilt image, make its
-corresponding source available alongside it. Include the app source for that
-release, the source for the pinned upstream engine revision, and the build scripts.
+[release workflow](../.github/workflows/publish-image.yml) attaches `compose.yaml`
+and a source archive. When redistributing a prebuilt image, provide the app
+source for that release, the source for the pinned upstream engine revision,
+and the build scripts.

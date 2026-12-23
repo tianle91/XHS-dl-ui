@@ -51,9 +51,9 @@ Building on it? See [`AGENTS.md`](../AGENTS.md).
   always the exact publish timestamp.
 - **Format control** — choose image format (AUTO / PNG / WEBP / HEIC / AVIF,
   AUTO by default) and video quality preference (resolution / bitrate / size).
-- **Always-on behaviour** — images, videos and live photos are always
-  downloaded, file mtimes always carry the publish date, and every work gets a
-  `metadata.json` describing it; none of these is a toggle here.
+- **Download defaults** — the browser downloads images, videos, and live
+  photos, preserves their publish timestamps, and saves a `metadata.json` for
+  each work. Batch API clients can override these defaults per request.
 - **Advanced** — proxy, and cookies via a Netscape-format **cookies.txt**
   browser export, which is the only way to supply them (there is no paste
   field). Replace the file with another export, or remove it; imported cookies
@@ -150,24 +150,8 @@ The resolved path is shown at the top of the page.
 
 On Linux, the container writes as UID `1000` and GID `1000`. If your host
 account uses different IDs, grant UID `1000` or GID `1000` write access to the
-download folder, or use the [named-volume Compose file](../compose.yaml).
-
-### Updating a named-volume deployment
-
-From the existing Compose project directory, run `docker compose pull` and
-`docker compose up -d`. If you need a replacement file, the [release Compose
-file](https://github.com/tianle91/XHS-dl-ui/releases/latest/download/compose.yaml)
-defaults to the named volume. To switch to a host directory, first copy the
-existing files from the running container.
-
-```sh
-mkdir -p Downloads
-docker compose cp xhs-dl-ui:/downloads/. ./Downloads/
-```
-
-Then change the volume entry to `./Downloads:/downloads` and run `docker compose up -d`.
-Use one instance per download directory. Files persist across restarts, and
-the active queue and logs are held in memory.
+download folder. Use one instance per download directory. Files persist across
+restarts, and the active queue and logs are held in memory.
 
 ### Image versions and remote access
 

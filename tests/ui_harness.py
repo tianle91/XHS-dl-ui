@@ -184,6 +184,11 @@ RUN3 = """
 check("stale select value ignored", DOM.date_format.value === "datetime", DOM.date_format.value);
 check("unknown name field dropped", JSON.stringify(selected) === '["title"]', JSON.stringify(selected));
 check("corrupt entry does not break boot", DOM.image_format.value === "AUTO", DOM.image_format.value);
+localStorage.setItem(KEY, JSON.stringify({ name_fields: ["retired_field"] }));
+loadSettings();
+renderChips();
+check("unusable saved fields restore default naming", JSON.stringify(selected) === JSON.stringify(DEFAULT_FIELDS));
+check("restored default naming allows downloads", !DOM.startBtn.disabled);
 return JSON.stringify({ log: out });
 """
 
@@ -226,7 +231,7 @@ check("retry is disabled while running", DOM.retryBtn.disabled === true);
 check("start is disabled while running", DOM.startBtn.disabled === true);
 
 // A total failure (status=error) still offers the retry.
-finish(false, "Nothing was downloaded.");
+showError("Nothing was downloaded.");
 renderFailed({ failed_links: bad });
 check("total failure still offers retry", !hidden("failedBox"));
 
@@ -275,13 +280,13 @@ check("queue is visible when it has rows", !hidden("queueCard"));
 done(job({}));  // no per-link data -> no queue
 check("queue hides without rows", hidden("queueCard") && DOM.queueCard.innerHTML === "");
 
-// The overwrite toggle reaches the API; the always-on behaviours are sent on.
+// The overwrite toggle reaches the API; media and metadata use API defaults.
 DOM.overwrite.checked = true;
 check("overwrite is sent to the API", collectOptions().overwrite === true);
 const sent = collectOptions();
-check("always-on options are sent on",
-  sent.write_mtime === true && sent.include_metadata === true &&
-  sent.image_download === true && sent.video_download === true && sent.live_download === true);
+check("media and metadata flags use API defaults",
+  ["write_mtime", "include_metadata", "image_download", "video_download", "live_download"]
+    .every(field => !(field in sent)));
 check("removed options are not sent",
   !("folder_name" in sent) && !("author_archive" in sent) && !("folder_mode" in sent),
   Object.keys(sent).join(","));

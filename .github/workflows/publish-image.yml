@@ -85,26 +85,20 @@ jobs:
           done
 
           deployment=$(mktemp -d)
-          cp compose.yaml compose.host.yaml "$deployment/"
+          cp compose.yaml "$deployment/"
           cd "$deployment"
-          export XHS_IMAGE="$IMAGE:$RELEASE_TAG"
-          docker compose pull
-          trap 'docker compose down --volumes' EXIT
+          printf 'services:\n  xhs-dl-ui:\n    image: %s\n' "$IMAGE:$RELEASE_TAG" > compose.override.yaml
+          mkdir Downloads
+          sudo chown 1000:1000 Downloads
+          trap 'docker compose down' EXIT
           docker compose up -d
           curl --fail --silent --show-error --retry 15 --retry-all-errors --retry-delay 1 --max-time 3 \
             http://127.0.0.1:5557/api/fields \
             | jq -e '.download_dir == "/downloads"'
 
-          docker compose config --format json \
-            | jq -e 'any(.services["xhs-dl-ui"].volumes[]; .type == "volume" and .source == "downloads" and .target == "/downloads")'
-          docker compose exec -T xhs-dl-ui python -c 'from pathlib import Path; Path("/downloads/named-test").touch()'
-          mkdir Downloads
-          sudo chown 1000:1000 Downloads
-          printf 'services:\n  xhs-dl-ui:\n    image: %s\n' "$XHS_IMAGE" > test-image.yaml
-          docker compose -f compose.host.yaml -f test-image.yaml run --rm --no-deps -T xhs-dl-ui \
+          docker compose exec -T xhs-dl-ui \
             python -c 'from pathlib import Path; Path("/downloads/bind-test").touch()'
           test -f Downloads/bind-test
-          docker compose exec -T xhs-dl-ui test -f /downloads/named-test
 
       - name: Promote the verified image
         run: docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE:$RELEASE_TAG"
@@ -115,4 +109,4 @@ jobs:
         run: |
           gh release create "$RELEASE_TAG" --verify-tag --title "$RELEASE_TAG" \
             --notes "Docker image: \`$IMAGE:$RELEASE_TAG\`" \
-            compose.yaml compose.host.yaml "$RUNNER_TEMP/xhs-dl-ui-$RELEASE_TAG-source.tar.gz"
+            compose.yaml "$RUNNER_TEMP/xhs-dl-ui-$RELEASE_TAG-source.tar.gz"
