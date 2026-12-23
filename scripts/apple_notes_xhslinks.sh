@@ -55,7 +55,40 @@ usage() {
 # Notes always store XHS shares with the scheme, and requiring it avoids matching
 # ``xhslink.com`` embedded in another host's path (e.g. ``foo.com/xhslink.com/…``).
 extract_links() {
-  perl -CSD -Mutf8 -ne 'while (m{(https?://(?:xhslink\.com/|(?:www\.)?(?:xiaohongshu|rednote)\.com/(?:explore/|discovery/item/))[^\s"<>\\^`{|}，。；！？、【】《》]+)}g) { my $u = $1; $u =~ s/&amp;/&/g; $u =~ s/[.,;:)]+$//; print "$u\n" unless $seen{$u}++; }'
+  perl -CSD -Mutf8 -e '
+    my $notes = @ARGV > 0;
+    my $ids_path = shift @ARGV;
+    my $ids;
+    if (length($ids_path // "")) {
+      open $ids, ">:encoding(UTF-8)", $ids_path or die "Cannot open note ID list: $!";
+    }
+
+    local $/ = $notes ? "\x1e" : "\n";
+    my (%seen_links, %seen_ids);
+    while (my $record = <STDIN>) {
+      chomp $record;
+      my ($id, $body) = $notes ? split(/\n/, $record, 2) : ("", $record);
+      next unless defined $body;
+
+      my $matched = 0;
+      while ($body =~ m{(https?://(?:xhslink\.com/|(?:www\.)?(?:xiaohongshu|rednote)\.com/(?:explore/|discovery/item/)))([^\s"<>\\^`{|}，。；！？、【】《》]+)}g) {
+        my ($prefix, $tail) = ($1, $2);
+        $tail =~ s/&amp;/&/g;
+        $tail =~ s/[.,;:)]+$//;
+        next if $tail eq "" || $tail =~ /^[?#]/;
+        my $url = $prefix . $tail;
+        $matched = 1;
+        print "$url\n" unless $seen_links{$url}++;
+      }
+
+      # A note with a duplicate link still qualifies. Only the printed URLs
+      # are deduplicated across notes.
+      if ($ids && $matched && length($id) && !$seen_ids{$id}++) {
+        print {$ids} "$id\n" or die "Cannot write note ID list: $!";
+      }
+    }
+    close $ids or die "Cannot close note ID list: $!" if $ids;
+  ' -- "$@"
 }
 
 DELETE=0
@@ -135,7 +168,8 @@ APPLESCRIPT
   exit 0
 fi
 
-# Dump the raw body (HTML) of every note, one per line. We walk accounts →
+# Read each note ID and HTML body together, separated by a newline. The record
+# separator (ASCII 30) marks the end of a note. We walk accounts →
 # folders → subfolders and read each note's body inside its own `try`, rather
 # than coercing `body of every note` in one shot: that keeps a single unreadable
 # note (locked, empty, or from an IMAP/Exchange account) from aborting the whole
@@ -144,7 +178,7 @@ fi
 # Recently Deleted folder: a trashed note lives only there, so skipping that
 # folder by name drops it structurally, with no dependency on a per-note
 # `container` lookup (which can fail).
-notes_html="$(osascript <<APPLESCRIPT
+note_records="$(osascript <<APPLESCRIPT
 tell application "Notes"
     set trashNames to ${TRASH_NAMES}
     set out to ""
@@ -160,6 +194,7 @@ end tell
 
 on dumpFolder(theFolder, trashNames)
     set acc to ""
+    set recordSeparator to character id 30
     tell application "Notes"
         try
             if (name of theFolder) is in trashNames then return ""
@@ -167,7 +202,8 @@ on dumpFolder(theFolder, trashNames)
         try
             repeat with n in notes of theFolder
                 try
-                    set acc to acc & (body of n) & linefeed
+                    set noteBody to my escapeBody(body of n, recordSeparator)
+                    set acc to acc & (id of n) & linefeed & noteBody & recordSeparator
                 end try
             end repeat
         end try
@@ -179,11 +215,33 @@ on dumpFolder(theFolder, trashNames)
     end tell
     return acc
 end dumpFolder
+
+-- Replace literal separators in the body so note content cannot start a new record.
+on escapeBody(noteBody, recordSeparator)
+    set savedDelimiters to text item delimiters of AppleScript
+    try
+        set text item delimiters of AppleScript to recordSeparator
+        set bodyParts to text items of noteBody
+        set text item delimiters of AppleScript to space
+        set escapedBody to bodyParts as text
+    on error errorMessage number errorNumber
+        set text item delimiters of AppleScript to savedDelimiters
+        error errorMessage number errorNumber
+    end try
+    set text item delimiters of AppleScript to savedDelimiters
+    return escapedBody
+end escapeBody
 APPLESCRIPT
 )"
 
-# Extract work links from the collected note HTML.
-links="$(printf '%s\n' "$notes_html" | extract_links)"
+# The same pass emits the links and records the IDs of the notes they came from.
+ids_file=""
+if [[ "$DELETE" -eq 1 ]]; then
+  scratch="$(mktemp -d "${TMPDIR:-/tmp}/xhslink_delete.XXXXXX")"
+  trap 'rm -rf -- "$scratch"' EXIT
+  ids_file="$scratch/note_ids"
+fi
+links="$(printf '%s\n' "$note_records" | extract_links "$ids_file")"
 
 if [[ -n "$links" ]]; then
   printf '%s\n' "$links"
@@ -192,7 +250,7 @@ else
   # go to stderr so they never pollute a piped/redirected link list.
   {
     echo "No XiaoHongShu links found."
-    if [[ -z "$notes_html" ]]; then
+    if [[ -z "$note_records" ]]; then
       echo "  No note content was read at all — likely an access problem. Grant"
       echo "  control under System Settings ▸ Privacy & Security ▸ Automation"
       echo "  (Terminal → Notes), make sure the Notes app is open and finished"
@@ -208,61 +266,15 @@ fi
 [[ "$DELETE" -eq 1 ]] || exit 0
 
 # ---- Deletion --------------------------------------------------------------
-# Collect the ids of the notes to trash: those that mention a work-link host or
-# path (xhslink.com, xiaohongshu.com or rednote.com explore / discovery/item),
-# walking real folders so the Recently Deleted folder is excluded (same
-# reasoning as the body dump above). Referencing notes by id (not list index)
-# keeps deletion stable even as the collection shrinks.
-ids_raw="$(osascript <<APPLESCRIPT
-tell application "Notes"
-    set trashNames to ${TRASH_NAMES}
-    set out to ""
-    repeat with acct in accounts
-        try
-            repeat with f in folders of acct
-                set out to out & my collectFolder(f, trashNames)
-            end repeat
-        end try
-    end repeat
-    return out
-end tell
-
-on collectFolder(theFolder, trashNames)
-    set acc to ""
-    tell application "Notes"
-        try
-            if (name of theFolder) is in trashNames then return ""
-        end try
-        try
-            repeat with n in notes of theFolder
-                try
-                    set b to body of n
-                    if b contains "xhslink.com" or b contains "xiaohongshu.com/explore/" or b contains "xiaohongshu.com/discovery/item/" or b contains "rednote.com/explore/" or b contains "rednote.com/discovery/item/" then
-                        set acc to acc & (id of n) & linefeed
-                    end if
-                end try
-            end repeat
-        end try
-        try
-            repeat with sub in folders of theFolder
-                set acc to acc & my collectFolder(sub, trashNames)
-            end repeat
-        end try
-    end tell
-    return acc
-end collectFolder
-APPLESCRIPT
-)"
-
-ids=()
-while IFS= read -r line; do
-  [[ -n "$line" ]] && ids+=("$line")
-done <<< "$ids_raw"
-
-if [[ "${#ids[@]}" -eq 0 ]]; then
+if [[ ! -s "$ids_file" ]]; then
   echo "No notes contained XiaoHongShu links; nothing to delete." >&2
   exit 0
 fi
+
+ids=()
+while IFS= read -r id; do
+  ids+=("$id")
+done < "$ids_file"
 
 if [[ "$ASSUME_YES" -ne 1 ]]; then
   if [[ ! -e /dev/tty ]]; then
@@ -281,8 +293,7 @@ fi
 # Delete by id, passing the ids as arguments. The AppleScript is written to a
 # real temp file rather than piped in: osascript cannot reliably read its script
 # from /dev/stdin (a heredoc), which fails with "I/O error (bummers)".
-delete_script="$(mktemp "${TMPDIR:-/tmp}/xhslink_delete.XXXXXX")"
-trap 'rm -f "$delete_script"' EXIT
+delete_script="$scratch/delete.applescript"
 cat >"$delete_script" <<'APPLESCRIPT'
 on run argv
     tell application "Notes"

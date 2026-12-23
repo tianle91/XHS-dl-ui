@@ -7,17 +7,16 @@ Stdlib only — run from the repository root with::
 ``scripts/apple_notes_xhslinks.sh`` reads Apple Notes on a Mac (via AppleScript)
 and prints the work links they contain (``xhslink.com`` short links plus
 ``xiaohongshu.com`` / ``rednote.com`` explore / discovery/item URLs). The
-AppleScript half needs a real Mac and cannot run here, but the link-extraction
-pipeline — the only part carrying logic — is exposed through the script's
-``--extract`` mode, which filters **stdin** and touches nothing macOS-specific.
-These tests pipe sample note HTML through it and pin the matching behaviour
-down.
+Tests exercise extraction through ``--extract`` and exercise deletion selection
+with an ``osascript`` stub. They never access the Notes app.
 """
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -199,6 +198,80 @@ class ExtractLinksTest(unittest.TestCase):
 
     def test_text_without_links_yields_no_output(self) -> None:
         self.assertEqual(self.extract("just a note with no links at all"), [])
+
+
+@unittest.skipUnless(shutil.which("bash"), "bash is required to run the script")
+class DeleteNotesTest(unittest.TestCase):
+    def test_only_notes_with_exported_links_are_selected(self) -> None:
+        shared_link = "https://xhslink.com/o/shared"
+        unrelated = [
+            ("docs-note", "Instructions for sharing links from xhslink.com"),
+            ("other-host", "https://example.com/xhslink.com/o/nope"),
+            ("no-work", "https://xhslink.com/). and https://xhslink.com/?query"),
+        ]
+        matching = [
+            ("first-note", f'<div>看笔记\n<a href="{shared_link}">share</a></div>'),
+            ("duplicate-note", f"Same link: {shared_link}"),
+        ]
+
+        for records, expected_ids in (
+            (unrelated, []),
+            (unrelated + matching, ["first-note", "duplicate-note"]),
+        ):
+            with (
+                self.subTest(expected_ids=expected_ids),
+                tempfile.TemporaryDirectory() as temp,
+            ):
+                root = Path(temp)
+                fixture = root / "notes"
+                deleted = root / "deleted"
+                stdout = root / "stdout"
+                output_at_deletion = root / "output_at_deletion"
+                fixture.write_text(
+                    "".join(f"{note_id}\n{body}\x1e" for note_id, body in records),
+                    encoding="utf-8",
+                )
+                uname = root / "uname"
+                uname.write_text("#!/bin/sh\nprintf 'Darwin\\n'\n")
+                osascript = root / "osascript"
+                osascript.write_text(
+                    "#!/bin/sh\n"
+                    'if [ "$#" -eq 0 ]; then\n'
+                    '    cat >/dev/null\n'
+                    '    cat "$XHS_TEST_NOTES"\n'
+                    "else\n"
+                    "    shift\n"
+                    '    printf "%s\\n" "$@" > "$XHS_TEST_DELETED"\n'
+                    '    cp "$XHS_TEST_STDOUT" "$XHS_TEST_OUTPUT_AT_DELETION"\n'
+                    '    printf "%s\\n" "$#"\n'
+                    "fi\n"
+                )
+                for stub in (uname, osascript):
+                    stub.chmod(0o755)
+                env = {
+                    **os.environ,
+                    "PATH": f"{root}{os.pathsep}{os.environ['PATH']}",
+                    "XHS_TEST_NOTES": str(fixture),
+                    "XHS_TEST_DELETED": str(deleted),
+                    "XHS_TEST_STDOUT": str(stdout),
+                    "XHS_TEST_OUTPUT_AT_DELETION": str(output_at_deletion),
+                }
+                with stdout.open("w", encoding="utf-8") as output:
+                    result = subprocess.run(
+                        ["bash", str(SCRIPT), "--delete", "--yes"],
+                        env=env,
+                        stdout=output,
+                        stderr=subprocess.PIPE,
+                        text=True,
+                    )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                if expected_ids:
+                    self.assertEqual(deleted.read_text().splitlines(), expected_ids)
+                    self.assertEqual(stdout.read_text().splitlines(), [shared_link])
+                    self.assertEqual(output_at_deletion.read_text(), stdout.read_text())
+                else:
+                    self.assertFalse(deleted.exists())
+                    self.assertEqual(stdout.read_text(), "")
 
 
 if __name__ == "__main__":

@@ -160,7 +160,7 @@ class Job:
     output_dir: str = str(DOWNLOAD_DIR)
     file_count: int = 0
     size_bytes: int = 0
-    created_at: float = field(default_factory=time.time)
+    finished_at: float | None = None
 
     def finished(self) -> bool:
         return self.status in {"done", "error"}
@@ -473,7 +473,24 @@ async def _run_job(job: Job, options: BatchOptions) -> None:
                     entry = job.links[i]
                     capture.entry = entry
                     job.current = token
-                    folder = DOWNLOAD_DIR.joinpath(folder_for_link(token))
+                    if not looks_like_xhs_link(token):
+                        # Pasted prose can contain characters that urlsplit rejects.
+                        job.total -= 1
+                        entry.detail = "not a XiaoHongShu link"
+                        entry.set_state("ignored")
+                        capture.write(f"Ignoring {token}: {entry.detail}")
+                        continue
+
+                    try:
+                        folder = DOWNLOAD_DIR.joinpath(folder_for_link(token))
+                    except ValueError:
+                        job.failed += 1
+                        job.done += 1
+                        job.failed_links.append(token)
+                        entry.detail = "invalid XiaoHongShu URL"
+                        entry.set_state("failed")
+                        capture.write(f"Failed {token}: {entry.detail}")
+                        continue
 
                     # Checked before resolving, so re-running a batch of short
                     # links costs no redirect requests at all.
@@ -488,25 +505,12 @@ async def _run_job(job: Job, options: BatchOptions) -> None:
                     entry.set_state("working")
                     resolved = await xhs.extract_links(token)
                     if not resolved:
-                        if looks_like_xhs_link(token):
-                            # A real XHS URL that did not resolve to a note —
-                            # soft-404, expired short link, blocked request, etc.
-                            # Count as failed (Retry can re-submit it).
-                            job.failed += 1
-                            job.failed_links.append(token)
-                            entry.detail = await _unresolved_link_detail(xhs, token)
-                            entry.set_state("failed")
-                            capture.write(f"Failed {token}: {entry.detail}")
-                            job.done += 1
-                        else:
-                            # Prose pasted alongside the URLs is normal, so drop
-                            # it from the denominator rather than fail it.
-                            job.total -= 1
-                            entry.detail = "not a XiaoHongShu link"
-                            entry.set_state("ignored")
-                            capture.write(
-                                f"Ignoring {token}: not a XiaoHongShu link"
-                            )
+                        job.failed += 1
+                        job.done += 1
+                        job.failed_links.append(token)
+                        entry.detail = await _unresolved_link_detail(xhs, token)
+                        entry.set_state("failed")
+                        capture.write(f"Failed {token}: {entry.detail}")
                         continue
 
                     folder.mkdir(parents=True, exist_ok=True)
@@ -580,6 +584,8 @@ async def _run_job(job: Job, options: BatchOptions) -> None:
             job.error = f"Unexpected error: {exc!r}"
         finally:
             shutil.rmtree(work_path, ignore_errors=True)
+            if job.finished():
+                job.finished_at = time.monotonic()
             _cleanup_expired()
 
 
@@ -608,13 +614,12 @@ def _write_metadata(folder: Path, data: list[dict]) -> None:
 def _cleanup_expired() -> None:
     """Drop stale job records. The downloaded files themselves are the user's.
 
-    Only finished jobs are evicted. A batch that runs longer than the TTL would
-    otherwise be swept by the next job's cleanup while it is still going, and
-    the browser polling it would start getting a 404.
+    Queued and running jobs have no completion timestamp. Finished jobs stay
+    available for the full TTL regardless of how long they took to run.
     """
-    now = time.time()
+    expires_before = time.monotonic() - JOB_TTL_SECONDS
     for job_id, job in list(JOBS.items()):
-        if job.finished() and now - job.created_at > JOB_TTL_SECONDS:
+        if job.finished_at is not None and job.finished_at <= expires_before:
             JOBS.pop(job_id, None)
 
 
@@ -667,6 +672,7 @@ async def create_job(options: BatchOptions) -> JSONResponse:
         options.cookie = ""
     if not options.links.strip():
         raise HTTPException(status_code=400, detail="Please provide at least one link.")
+    _cleanup_expired()
     job = Job(id=uuid4().hex)
     JOBS[job.id] = job
     task = asyncio.create_task(_run_job(job, options))

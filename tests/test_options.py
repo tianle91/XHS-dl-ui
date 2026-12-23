@@ -116,17 +116,20 @@ class JobTest(unittest.TestCase):
     def test_only_finished_jobs_expire(self) -> None:
         # A batch running longer than the TTL must not be swept out from under
         # the browser polling it.
-        stale = time.time() - JOB_TTL_SECONDS - 1
+        stale = time.monotonic() - JOB_TTL_SECONDS - 1
         JOBS.clear()
         for status in ("pending", "running", "done", "error"):
-            JOBS[status] = Job(id=status, status=status, created_at=stale)
+            job = Job(id=status, status=status)
+            if job.finished():
+                job.finished_at = stale
+            JOBS[status] = job
         _cleanup_expired()
         self.assertEqual(sorted(JOBS), ["pending", "running"])
         JOBS.clear()
 
     def test_fresh_finished_jobs_survive(self) -> None:
         JOBS.clear()
-        JOBS["j"] = Job(id="j", status="done")
+        JOBS["j"] = Job(id="j", status="done", finished_at=time.monotonic())
         _cleanup_expired()
         self.assertIn("j", JOBS)
         JOBS.clear()

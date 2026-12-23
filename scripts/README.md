@@ -99,8 +99,9 @@ links and `xiaohongshu.com` / `rednote.com` `explore` / `discovery/item` URLs �
 whether visible text or hidden inside an `href="…"` attribute — keeps any query
 string (a copied `xsec_token` helps the download), decodes HTML `&amp;` to `&`,
 trims trailing ASCII punctuation, and removes duplicates while keeping
-first-seen order. Without `--delete` it never modifies your notes; it only
-reads them.
+first-seen order. With `--delete`, the extractor records a note ID only when
+it finds a work link in that note during the export. If several notes contain
+the same link, the script prints it once and includes each matching note.
 
 The link body uses the **same terminator set as the engine's `SHORT` pattern**
 (`source/application/app.py`): it stops at whitespace, quotes, angle brackets,

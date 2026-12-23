@@ -61,11 +61,11 @@ Browser                         webui/app.py                         source.XHS
   │                                  │    xhs.print.func = LogCapture     │            HTTP clients)
   │                                  │    xhs.explore.time_format = …     │
   │  GET /api/jobs/{id}  (poll 1s)   │    for token in text.split():      │
-  │◄──── {status, done/total, logs,  │      folder = DOWNLOAD_DIR /       │
-  │       links[], failed_links}     │               folder_for_link(token)│
+  │◄──── {status, done/total, logs,  │      ignore prose, total -= 1      │
+  │       links[], failed_links}     │      derive folder from link      │
   │                                  │      if folder has media: skip ────┼─ no request
   │                                  │      extract_links(token) ────────►│  regex parse,
-  │                                  │      if none: prose, total -= 1    │  resolve short link
+  │                                  │      if none: mark failed          │  resolve short link
   │                                  │      xhs.downloader.folder = folder│
   │                                  │      extract(resolved, dl=True) ──►│  fetch → Download files
   │                                  │      job.done += 1                 │      into folder
@@ -114,13 +114,11 @@ ever learns *where* they went.
   between what was pasted and what came back. `_run_job` splits the input itself
   and calls `extract_links()` per token, keeping the pasted form for the folder
   name and for `failed_links`, and using the resolved form only for `extract()`.
-  A token that resolves to nothing is prose only if it does not match an engine
-  URL regex (`looks_like_xhs_link` reuses `XHS.SHORT` / `LINK_*` / `SHARE_*` /
-  `USER_*`): real prose is logged and decremented from `job.total`. A token the
-  engine would have tried to handle is counted as `failed` and appended to
-  `failed_links`. For short links only, a diagnostic `request_url` re-reads the
-  soft-404 final URL so the log can show `error_code` — download resolution
-  stays with `extract_links` / `extract`.
+  `looks_like_xhs_link` uses the engine's `SHORT`, `LINK_*`, `SHARE_*`, and
+  `USER_*` patterns to remove prose from the total before folder parsing.
+  Malformed or unresolved links are marked `failed` and added to `failed_links`.
+  For unresolved short links, a diagnostic `request_url` re-reads the soft-404
+  URL so the log can show `error_code`.
 - **Skip policy.** A link whose folder already contains a media file is skipped
   *before* it is resolved (`overwrite` forces it), so re-running a batch of short
   links issues no redirect requests. Symmetrically, a link that writes nothing
@@ -169,8 +167,8 @@ jobs (each job's status is tracked independently in the `JOBS` dict).
 - **Downloaded media persists**, in `DOWNLOAD_DIR` (`<repo>/Downloads` by
   default, or `XHS_WEBUI_DOWNLOAD_DIR`). It belongs to the user and is never
   cleaned up. The default is git-ignored.
-- Job records are dropped from the `JOBS` dict after `JOB_TTL_SECONDS`
-  (1 hour), swept on every new job.
+- Finished jobs become eligible for cleanup one hour after completion. The
+  app sweeps expired records when a job starts or finishes.
 - The engine still opens its shared bookkeeping DBs in `Volume/`
   (`ExploreID.db`, `MappingData.db`) on start-up, exactly as the TUI/API/MCP/CLI
   do. With `download_record=False` and no mapping data, the Web UI writes **no

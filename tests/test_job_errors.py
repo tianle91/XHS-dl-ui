@@ -1,15 +1,76 @@
 """Download failures should explain recovery and preserve batch accounting."""
 
 import tempfile
+import time
 import unittest
-from json import JSONDecodeError
+from json import JSONDecodeError, loads
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from webui.app import BatchOptions, Job, _run_job, folder_for_link
+from webui.app import (
+    JOB_TTL_SECONDS,
+    BatchOptions,
+    Job,
+    _cleanup_expired,
+    _run_job,
+    folder_for_link,
+    job_status,
+)
 
 
 class JobErrorsTest(unittest.IsolatedAsyncioTestCase):
+    async def test_prose_and_malformed_urls_do_not_abort_the_batch(self):
+        link = "https://xhslink.com/o/already-saved"
+        malformed = "https://[/xhslink.com/o/invalid"
+        job = Job(id="mixed-input")
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            folder = root / folder_for_link(link)
+            folder.mkdir()
+            (folder / "saved.jpg").touch()
+            with patch("webui.app.DOWNLOAD_DIR", root):
+                await _run_job(job, BatchOptions(links=f"[ {malformed} {link}"))
+
+        self.assertEqual(job.status, "done")
+        self.assertEqual((job.total, job.done, job.failed, job.skipped), (2, 2, 1, 1))
+        self.assertEqual(job.failed_links, [malformed])
+        self.assertEqual(
+            [entry.state for entry in job.links], ["ignored", "failed", "skipped"]
+        )
+
+    async def test_long_job_results_are_retained_for_a_full_ttl_after_completion(self):
+        link = "https://xhslink.com/o/already-saved"
+        job = Job(id="long-job")
+        jobs = {job.id: job}
+        elapsed = JOB_TTL_SECONDS + 1
+        wall_start = time.time()
+        clock = SimpleNamespace(
+            time=lambda: wall_start + elapsed, monotonic=lambda: elapsed
+        )
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            folder = root / folder_for_link(link)
+            folder.mkdir()
+            (folder / "saved.jpg").touch()
+            with (
+                patch("webui.app.DOWNLOAD_DIR", root),
+                patch("webui.app.JOBS", jobs),
+                patch("webui.app.time", clock),
+            ):
+                await _run_job(job, BatchOptions(links=link))
+                response = await job_status(job.id)
+                self.assertEqual(loads(response.body)["status"], "done")
+
+                elapsed += JOB_TTL_SECONDS - 1
+                _cleanup_expired()
+                self.assertIn(job.id, jobs)
+                elapsed += 1
+                _cleanup_expired()
+                self.assertNotIn(job.id, jobs)
+
     async def test_invalid_note_json_is_retryable_and_batch_continues(self):
         links = [
             "https://www.rednote.com/discovery/item/first",

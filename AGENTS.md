@@ -5,7 +5,7 @@ features and the [architecture notes](docs/architecture.md) for request and data
 
 ## The two rules
 
-### 1. Stay inside `webui/`
+### 1. Keep the upstream engine separate
 
 The `webui/` package holds the running application. Setup and helper scripts
 live in `scripts/`, tests in `tests/`, and guides and screenshots in `docs/`.
@@ -33,7 +33,7 @@ knows:
 | Do in the engine / via its API              | Do in the Web UI                                      |
 | ------------------------------------------- | ----------------------------------------------------- |
 | Link recognition (`SHORT` / `LINK_*` / …)   | Job accounting, folders, Retry UI                     |
-| Short-link redirect + note resolution       | Classify empty `extract_links` results (prose vs fail)|
+| Short-link redirect + note resolution       | Filter prose and report unresolved links              |
 | Fetching and writing media (`extract`)      | Present soft-404 `error_code` in logs                 |
 | `name_format` tokens, image/video options   | Map friendly UI ids → those same engine tokens        |
 
@@ -73,12 +73,10 @@ Concrete don'ts that follow from this:
    rather than passing the whole blob to `extract_links()` once. That call
    resolves `xhslink.com` short links through a redirect, and the folder must be
    named after the link the user *typed*, not the canonical URL it resolves to —
-   so the pairing has to be kept. When `extract_links` returns nothing:
-   - **Prose** (does not match any engine URL regex) is logged and dropped from
-     `job.total`.
-   - **A token the engine would have tried** (`looks_like_xhs_link`, which
-     reuses `XHS.SHORT` / `LINK_*` / `SHARE_*` / `USER_*`) is counted as
-     **failed** and appended to `failed_links` for Retry.
+   so the pairing has to be kept. The Web UI checks each token against the
+   engine's `SHORT`, `LINK_*`, `SHARE_*`, and `USER_*` patterns before deriving
+   a folder. It logs prose and removes it from `job.total`. A recognized token
+   with an invalid URL or an empty `extract_links` result goes to `failed_links`.
    - **Short-link soft-404s** may call `request_url` once more *only* when
      `XHS.SHORT` matches, so the log can show `error_code` /
      `error_msg`. Non-short unresolved shapes get a generic Failed reason —
@@ -95,7 +93,7 @@ Concrete don'ts that follow from this:
    so the next run does not mistake it for finished.
 6. The engine's own working directory is a throwaway temp dir — it only ever
    holds `ExploreData.db` — and is deleted when the job ends. Job records are
-   dropped from memory after 1 hour.
+   eligible for cleanup one hour after completion.
 
 Because the engine is a process-wide singleton with shared HTTP clients, jobs
 are serialised with an `asyncio` lock.
@@ -105,9 +103,9 @@ are serialised with an `asyncio` lock.
 - **Hold a reference to the job task.** `asyncio` keeps only a weak reference to
   a task, so a fire-and-forget `create_task` can be collected mid-`await` and
   the browser polls a job that never finishes. `RUNNING_TASKS` keeps it alive.
-- **Only evict finished jobs.** `_cleanup_expired` checks `Job.finished()` as
-  well as the TTL: a batch running longer than an hour would otherwise be swept
-  by the next job's cleanup and start 404-ing at the browser.
+- **Measure retention from completion.** `_cleanup_expired` uses `finished_at`
+  so queued and running batches keep their records and completed results remain
+  available for a full hour.
 - **Validate at the boundary, not at use.** Every enum on `BatchOptions` rejects
   unknown values with a `field_validator`, so `engine_kwargs` only maps names.
   Do not reintroduce a silent fallback: it turns a client's typo into a
