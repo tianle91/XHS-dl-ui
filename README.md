@@ -6,16 +6,10 @@ The UI runs the original [XHS-Downloader](https://github.com/JoeanAmier/XHS-Down
 
 ## Docker Compose
 
-Download `compose.yaml` from the [latest release](https://github.com/tianle91/XHS-dl-ui/releases/latest) to your deployment host. You can also download it with an authenticated GitHub CLI.
+Download `compose.yaml` from the [latest release](https://github.com/tianle91/XHS-dl-ui/releases/latest) to your deployment host. The GHCR image is public and can be pulled without signing in.
 
 ```sh
-gh release download --repo tianle91/XHS-dl-ui --pattern compose.yaml
-```
-
-The image is private. Sign in to GHCR with a GitHub account that can read the package and a [classic personal access token with `read:packages`](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry#authenticating-with-a-personal-access-token-classic). Enter the token at the password prompt.
-
-```sh
-docker login ghcr.io --username YOUR_GITHUB_USERNAME
+curl -fLO https://github.com/tianle91/XHS-dl-ui/releases/latest/download/compose.yaml
 docker compose pull
 docker compose up -d
 ```
