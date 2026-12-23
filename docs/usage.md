@@ -144,10 +144,39 @@ already in the folder rather than emptying it first.
 `XHS_WEBUI_DOWNLOAD_DIR` may be absolute, or relative to the repository root.
 The resolved path is shown at the top of the page.
 
-Docker sets the in-container download directory to `/downloads`. The Compose
-file for new installations maps it to `./Downloads` on the host. See
-[Docker download storage](../README.md#download-storage) for named-volume
-upgrades and custom paths.
+## Docker configuration
+
+### Download permissions
+
+On Linux, the container writes as UID `1000` and GID `1000`. If your host
+account uses different IDs, grant UID `1000` or GID `1000` write access to the
+download folder, or set `XHS_DOWNLOADS=downloads` to use Docker's named volume.
+
+### Updating a named-volume deployment
+
+From the existing Compose project directory, run `docker compose pull` and
+`docker compose up -d`. If you need a replacement file, the [release Compose
+file](https://github.com/tianle91/XHS-dl-ui/releases/latest/download/compose.yaml)
+defaults to the named volume. To switch to a host directory, first copy the
+existing files from the running container.
+
+```sh
+mkdir -p Downloads
+docker compose cp xhs-dl-ui:/downloads/. ./Downloads/
+```
+
+Then set `XHS_DOWNLOADS=./Downloads` in `.env` and run `docker compose up -d`.
+Use one instance per download directory. Files persist across restarts, and
+the active queue and logs are held in memory.
+
+### Image versions and remote access
+
+Set `XHS_IMAGE` in `.env` to pin a version, for example
+`ghcr.io/tianle91/xhs-dl-ui:v0.1.2`.
+
+The default Compose file binds to loopback. For remote access, use a private
+tunnel or an authenticated HTTPS reverse proxy. The app has no built-in
+sign-in.
 
 ## Your settings, and your Cookie
 

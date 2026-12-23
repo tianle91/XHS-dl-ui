@@ -176,3 +176,21 @@ jobs (each job's status is tracked independently in the `JOBS` dict).
 - The engine's shared `Volume/Temp` scratch is used for in-flight chunks; a
   partial file may remain there if a download is interrupted (this is engine
   behaviour, identical across all modes).
+
+## Building and publishing images
+
+To update the upstream engine, change the revision in
+[`fetch_backend.sh`](../scripts/fetch_backend.sh), move the existing `.backend`
+checkout aside, and rerun setup and tests. Rebuild the image to pick up the new
+revision.
+
+```sh
+docker build -t xhs-dl-ui:local .
+XHS_IMAGE=xhs-dl-ui:local docker compose up -d --pull never
+```
+
+Pushing a version tag publishes Linux `amd64` and `arm64` images to GHCR. The
+[release workflow](../.github/workflows/publish-image.yml) attaches both Compose
+files and a source archive. If you redistribute a prebuilt image, make its
+corresponding source available alongside it. Include the app source for that
+release, the source for the pinned upstream engine revision, and the build scripts.
