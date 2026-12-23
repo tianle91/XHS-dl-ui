@@ -49,6 +49,9 @@ jobs:
             | tar -xf - -C "$staging"
           tar -czf "$RUNNER_TEMP/$prefix-source.tar.gz" -C "$staging" "$prefix"
 
+      - name: Prepare the Compose file for new installations
+        run: sed 's|XHS_DOWNLOADS:-downloads|XHS_DOWNLOADS:-./Downloads|' compose.yaml > compose.host.yaml
+
       - name: Set up QEMU
         if: ${{ !inputs.reuse_image }}
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
@@ -85,7 +88,7 @@ jobs:
           done
 
           deployment=$(mktemp -d)
-          cp compose.yaml "$deployment/"
+          cp compose.yaml compose.host.yaml "$deployment/"
           cd "$deployment"
           export XHS_IMAGE="$IMAGE:$RELEASE_TAG"
           docker compose pull
@@ -94,6 +97,16 @@ jobs:
           curl --fail --silent --show-error --retry 15 --retry-all-errors --retry-delay 1 --max-time 3 \
             http://127.0.0.1:5557/api/fields \
             | jq -e '.download_dir == "/downloads"'
+
+          docker compose config --format json \
+            | jq -e 'any(.services["xhs-dl-ui"].volumes[]; .type == "volume" and .source == "downloads" and .target == "/downloads")'
+          docker compose exec -T xhs-dl-ui python -c 'from pathlib import Path; Path("/downloads/named-test").touch()'
+          mkdir Downloads
+          sudo chown 1000:1000 Downloads
+          docker compose -f compose.host.yaml run --rm --no-deps -T xhs-dl-ui \
+            python -c 'from pathlib import Path; Path("/downloads/bind-test").touch()'
+          test -f Downloads/bind-test
+          docker compose exec -T xhs-dl-ui test -f /downloads/named-test
 
       - name: Promote the verified image
         run: docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE:$RELEASE_TAG"
@@ -104,4 +117,4 @@ jobs:
         run: |
           gh release create "$RELEASE_TAG" --verify-tag --title "$RELEASE_TAG" \
             --notes "Docker image: \`$IMAGE:$RELEASE_TAG\`" \
-            compose.yaml "$RUNNER_TEMP/xhs-dl-ui-$RELEASE_TAG-source.tar.gz"
+            compose.yaml compose.host.yaml "$RUNNER_TEMP/xhs-dl-ui-$RELEASE_TAG-source.tar.gz"

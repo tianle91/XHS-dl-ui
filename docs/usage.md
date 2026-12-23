@@ -144,9 +144,10 @@ already in the folder rather than emptying it first.
 `XHS_WEBUI_DOWNLOAD_DIR` may be absolute, or relative to the repository root.
 The resolved path is shown at the top of the page.
 
-Docker sets the in-container download directory to `/downloads`. Set
-`XHS_DOWNLOADS` to expose that directory on the host. See
-[Docker download storage](../README.md#download-storage).
+Docker sets the in-container download directory to `/downloads`. The Compose
+file for new installations maps it to `./Downloads` on the host. See
+[Docker download storage](../README.md#download-storage) for named-volume
+upgrades and custom paths.
 
 ## Your settings, and your Cookie
 

@@ -6,31 +6,32 @@ The UI runs the original [XHS-Downloader](https://github.com/JoeanAmier/XHS-Down
 
 ## Docker Compose
 
-Download `compose.yaml` from the [latest release](https://github.com/tianle91/XHS-dl-ui/releases/latest) to your deployment host. The GHCR image is public and can be pulled without signing in.
+For a new installation, run these commands in a new directory on your Docker host. The [latest release](https://github.com/tianle91/XHS-dl-ui/releases/latest) includes a Compose file that saves downloads directly to `./Downloads`. The GHCR image is public.
 
 ```sh
-curl -fLO https://github.com/tianle91/XHS-dl-ui/releases/latest/download/compose.yaml
+mkdir -p Downloads
+curl -fL https://github.com/tianle91/XHS-dl-ui/releases/latest/download/compose.host.yaml -o compose.yaml
 docker compose pull
 docker compose up -d
 ```
 
-Compose uses `ghcr.io/tianle91/xhs-dl-ui:latest` by default. To pin a release, set `XHS_IMAGE=ghcr.io/tianle91/xhs-dl-ui:v0.1.1` in a `.env` file next to `compose.yaml`.
+Compose uses `ghcr.io/tianle91/xhs-dl-ui:latest` by default. To pin a release, set `XHS_IMAGE=ghcr.io/tianle91/xhs-dl-ui:v0.1.2` in a `.env` file next to `compose.yaml`.
 
 Open [http://localhost:5557](http://localhost:5557). Compose binds the port to loopback by default. Set `XHS_PORT` to change the host port or `XHS_BIND_HOST` to bind to another interface. For remote access, keep the default binding and put the UI behind an authenticated HTTPS reverse proxy or use a private tunnel. The app has no built-in sign-in.
 
 ### Download storage
 
-The container saves files in `/downloads`. By default, Compose mounts its `downloads` named volume there. To expose the files in a regular folder on the Docker host, create the folder and set `XHS_DOWNLOADS` in the `.env` file next to `compose.yaml`.
+The container saves files in `/downloads`. The new-install file binds that path to `./Downloads` on the host. On Linux, make that folder writable by UID `1000` or GID `1000`, the container's default user and group.
 
-```sh
-mkdir -p Downloads
-```
+Existing named-volume deployments can upgrade in the same project directory with `docker compose pull` and `docker compose up -d`. The release asset named `compose.yaml` still defaults to the `downloads` named volume if you need a replacement file. You can also select that volume explicitly with `XHS_DOWNLOADS=downloads`.
+
+To choose a different host folder, create it and set `XHS_DOWNLOADS` in `.env` next to your Compose file. Prefix relative host paths with `./` or use an absolute path.
 
 ```dotenv
-XHS_DOWNLOADS=./Downloads
+XHS_DOWNLOADS=/srv/rednote/downloads
 ```
 
-Run `docker compose up -d` to apply the mount. Use `./` for a relative host path or set an absolute path such as `/srv/rednote/downloads`. On Linux, make the folder writable by UID `1000` or GID `1000`, the container's default user and group.
+Run `docker compose up -d` to apply the mount.
 
 If you already have downloads in the named volume, copy them out **before** switching the mount. With the original container in place, run `mkdir -p Downloads` followed by `docker compose cp xhs-dl-ui:/downloads/. ./Downloads/`. Then set `XHS_DOWNLOADS` and recreate the container. Use one instance per download directory. Files persist across restarts, and the active queue and logs are held in memory.
 
@@ -66,7 +67,7 @@ docker build -t xhs-dl-ui:local .
 XHS_IMAGE=xhs-dl-ui:local docker compose up -d --pull never
 ```
 
-Pushing a version tag such as `v0.1.0` publishes Linux `amd64` and `arm64` images to GHCR. The workflow attaches `compose.yaml` and a corresponding source archive to the GitHub release.
+Pushing a version tag publishes Linux `amd64` and `arm64` images to GHCR. The workflow attaches the named-volume `compose.yaml`, the host-folder `compose.host.yaml`, and the corresponding source archive to the GitHub release.
 
 ## License
 
