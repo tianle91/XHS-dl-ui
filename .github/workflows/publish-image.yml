@@ -4,6 +4,12 @@ on:
   push:
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to publish (for example, v0.1.0)
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -11,18 +17,23 @@ permissions:
 
 env:
   IMAGE: ghcr.io/tianle91/xhs-dl-ui
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
   publish:
     runs-on: ubuntu-24.04
     steps:
+      - name: Check release tag
+        run: '[[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]'
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: refs/tags/${{ env.RELEASE_TAG }}
 
       - name: Archive corresponding source
         run: |
-          prefix="xhs-dl-ui-$GITHUB_REF_NAME"
+          prefix="xhs-dl-ui-$RELEASE_TAG"
           staging=$(mktemp -d)
           git archive --prefix="$prefix/" HEAD | tar -xf - -C "$staging"
           ./scripts/fetch_backend.sh
@@ -46,21 +57,21 @@ jobs:
       - name: Build and push images
         run: |
           docker buildx build --platform linux/amd64,linux/arm64 --push \
-            --tag "$IMAGE:$GITHUB_REF_NAME" \
+            --tag "$IMAGE:$RELEASE_TAG" \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            --label "org.opencontainers.image.version=$GITHUB_REF_NAME" \
+            --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" \
+            --label "org.opencontainers.image.version=$RELEASE_TAG" \
             --label "org.opencontainers.image.licenses=GPL-3.0-only" .
 
       - name: Verify the published image
         run: |
-          docker buildx imagetools inspect "$IMAGE:$GITHUB_REF_NAME" --raw \
+          docker buildx imagetools inspect "$IMAGE:$RELEASE_TAG" --raw \
             | jq -e '[.manifests[].platform | select(.os == "linux") | .architecture] | sort == ["amd64", "arm64"]'
 
           deployment=$(mktemp -d)
           cp compose.yaml "$deployment/"
           cd "$deployment"
-          export XHS_IMAGE="$IMAGE:$GITHUB_REF_NAME"
+          export XHS_IMAGE="$IMAGE:$RELEASE_TAG"
           docker compose pull
           trap 'docker compose down --volumes' EXIT
           docker compose up -d
@@ -69,12 +80,12 @@ jobs:
             | jq -e '.download_dir == "/downloads"'
 
       - name: Promote the verified image
-        run: docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE:$GITHUB_REF_NAME"
+        run: docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE:$RELEASE_TAG"
 
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" \
-            --notes "Docker image: \`$IMAGE:$GITHUB_REF_NAME\`" \
-            compose.yaml "$RUNNER_TEMP/xhs-dl-ui-$GITHUB_REF_NAME-source.tar.gz"
+          gh release create "$RELEASE_TAG" --verify-tag --title "$RELEASE_TAG" \
+            --notes "Docker image: \`$IMAGE:$RELEASE_TAG\`" \
+            compose.yaml "$RUNNER_TEMP/xhs-dl-ui-$RELEASE_TAG-source.tar.gz"
