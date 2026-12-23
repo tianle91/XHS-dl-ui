@@ -9,15 +9,12 @@ Save this as `compose.yaml` in a new directory. The public image supports x64 an
 ```yaml
 services:
   xhs-dl-ui:
-    image: "${XHS_IMAGE:-ghcr.io/tianle91/xhs-dl-ui:latest}"
+    image: ghcr.io/tianle91/xhs-dl-ui:latest
     restart: unless-stopped
     ports:
-      - "${XHS_BIND_HOST:-127.0.0.1}:${XHS_PORT:-5557}:5557"
+      - "127.0.0.1:5557:5557"
     volumes:
-      - "${XHS_DOWNLOADS:-./Downloads}:/downloads"
-
-volumes:
-  downloads:
+      - ./Downloads:/downloads
 ```
 
 ```sh

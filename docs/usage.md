@@ -150,7 +150,7 @@ The resolved path is shown at the top of the page.
 
 On Linux, the container writes as UID `1000` and GID `1000`. If your host
 account uses different IDs, grant UID `1000` or GID `1000` write access to the
-download folder, or set `XHS_DOWNLOADS=downloads` to use Docker's named volume.
+download folder, or use the [named-volume Compose file](../compose.yaml).
 
 ### Updating a named-volume deployment
 
@@ -165,13 +165,13 @@ mkdir -p Downloads
 docker compose cp xhs-dl-ui:/downloads/. ./Downloads/
 ```
 
-Then set `XHS_DOWNLOADS=./Downloads` in `.env` and run `docker compose up -d`.
+Then change the volume entry to `./Downloads:/downloads` and run `docker compose up -d`.
 Use one instance per download directory. Files persist across restarts, and
 the active queue and logs are held in memory.
 
 ### Image versions and remote access
 
-Set `XHS_IMAGE` in `.env` to pin a version, for example
+Edit `image` in `compose.yaml` to pin a version, for example
 `ghcr.io/tianle91/xhs-dl-ui:v0.1.2`.
 
 The default Compose file binds to loopback. For remote access, use a private
