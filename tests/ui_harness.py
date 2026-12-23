@@ -13,7 +13,7 @@ available it also checks asynchronous file reads and upload responses.
 
 Run from the repository root::
 
-    uv run python webui/tests/ui_harness.py
+    .venv/bin/python tests/ui_harness.py
 
 Exits non-zero if any assertion fails. Because the DOM is stubbed, this checks
 behaviour (state, wiring, persistence), never rendering.
@@ -27,7 +27,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-HTML = Path(__file__).resolve().parent.parent / "index.html"
+HTML = Path(__file__).resolve().parent.parent / "webui" / "index.html"
 script = re.search(r"<script>(.*)</script>", HTML.read_text(), re.S).group(1)
 
 PRELUDE = r"""

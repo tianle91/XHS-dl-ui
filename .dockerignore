@@ -7,5 +7,5 @@
 !webui/app.py
 !webui/cookies.py
 !webui/index.html
-!webui/scripts/
-!webui/scripts/fetch_backend.sh
+!scripts/
+!scripts/fetch_backend.sh

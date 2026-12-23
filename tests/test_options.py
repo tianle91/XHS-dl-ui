@@ -2,7 +2,7 @@
 
 Stdlib only — run from the repository root with::
 
-    uv run python -m unittest discover webui/tests
+    PYTHONPATH="$PWD/.backend" .venv/bin/python -m unittest discover tests
 
 ``BatchOptions`` is the boundary between the browser and the engine: it decides
 which options are accepted and how they are translated into ``XHS(...)`` keyword

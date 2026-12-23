@@ -29,19 +29,22 @@ Compose binds the port to loopback by default. Set `XHS_PORT` to change the host
 With Git and [uv](https://docs.astral.sh/uv/) installed, run from the repository root.
 
 ```sh
-./webui/scripts/fetch_backend.sh
+./scripts/fetch_backend.sh
 uv venv --python 3.12
 uv pip install -r .backend/requirements.txt
 PYTHONPATH="$PWD/.backend" .venv/bin/python -m webui
 ```
 
-Open [http://localhost:5557](http://localhost:5557). Files go to `./Downloads` by default. The [Web UI guide](webui/README.md) covers settings, cookie import, retries, and the Apple Notes link helper.
+Open [http://localhost:5557](http://localhost:5557). Files go to `./Downloads` by default. The [Web UI guide](docs/usage.md) covers settings, cookie import, retries, and the Apple Notes link helper.
 
 ## Development
 
+The app lives in [`webui/`](webui/), setup and helper tools in [`scripts/`](scripts/),
+verification in [`tests/`](tests/), and the guides and screenshots in [`docs/`](docs/).
+
 ```sh
-PYTHONPATH="$PWD/.backend" .venv/bin/python -m unittest discover webui/tests
-.venv/bin/python webui/tests/ui_harness.py  # macOS
+PYTHONPATH="$PWD/.backend" .venv/bin/python -m unittest discover tests
+.venv/bin/python tests/ui_harness.py  # macOS
 ```
 
-The [architecture notes](webui/ARCHITECTURE.md) describe the engine integration. To update the engine, change the revision in [`fetch_backend.sh`](webui/scripts/fetch_backend.sh), move the existing `.backend` checkout aside, and rerun local setup and the tests. Rebuild the Docker image to pick up the new revision.
+The [architecture notes](docs/architecture.md) describe the engine integration. To update the engine, change the revision in [`fetch_backend.sh`](scripts/fetch_backend.sh), move the existing `.backend` checkout aside, and rerun local setup and the tests. Rebuild the Docker image to pick up the new revision.

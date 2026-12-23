@@ -2,7 +2,7 @@
 
 Stdlib only — run from the repository root with::
 
-    uv run python -m unittest discover webui/tests
+    PYTHONPATH="$PWD/.backend" .venv/bin/python -m unittest discover tests
 
 ``scripts/apple_notes_xhslinks.sh`` reads Apple Notes on a Mac (via AppleScript)
 and prints the work links they contain (``xhslink.com`` short links plus

@@ -2,8 +2,8 @@
 
 This document explains how the `webui/` batch downloader is built and how it
 plugs into the rest of XHS-Downloader. For the user-facing feature list see
-[`README.md`](README.md); for day-to-day contributor notes see
-[`AGENTS.md`](AGENTS.md).
+[the usage guide](usage.md); for day-to-day contributor notes see
+[`AGENTS.md`](../AGENTS.md).
 
 ## Design goals
 
@@ -13,7 +13,7 @@ plugs into the rest of XHS-Downloader. For the user-facing feature list see
 2. **Zero blast radius.** Running the Web UI must not change any persisted state
    the other modes rely on (`settings.json`, `Volume/Download`, the history DB).
 3. **Pinned backend.** Local setup and the Docker build both fetch the same
-   upstream commit with `webui/scripts/fetch_backend.sh`. The Web UI imports
+   upstream commit with `scripts/fetch_backend.sh`. The Web UI imports
    the engine from `.backend/` through `PYTHONPATH`.
 
 ## Files

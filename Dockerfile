@@ -1,8 +1,8 @@
 FROM python:3.12-bookworm AS build
 
 WORKDIR /app
-COPY webui/scripts/fetch_backend.sh webui/scripts/fetch_backend.sh
-RUN sh webui/scripts/fetch_backend.sh \
+COPY scripts/fetch_backend.sh scripts/fetch_backend.sh
+RUN sh scripts/fetch_backend.sh \
     && rm -rf .backend/.git \
     && python -m venv /opt/venv \
     && /opt/venv/bin/pip install --no-cache-dir -r .backend/requirements.txt

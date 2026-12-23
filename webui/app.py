@@ -9,7 +9,7 @@ download directory. A link whose folder already holds files is skipped, so the
 same batch can be re-run cheaply after fixing a few failures.
 
 The original ``source.XHS`` engine is imported from the upstream checkout
-installed by ``webui/scripts/fetch_backend.sh``.
+installed by ``scripts/fetch_backend.sh``.
 
 Run with::
 

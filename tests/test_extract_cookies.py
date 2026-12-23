@@ -1,6 +1,6 @@
 import unittest
 
-from webui.scripts.extract_cookies import extract
+from scripts.extract_cookies import extract
 from source.module.manager import Manager
 
 

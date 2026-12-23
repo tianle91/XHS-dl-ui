@@ -10,18 +10,18 @@ engine. The [project README](../README.md) covers local setup and Docker hosting
 These screenshots from the original fork show a sample five-link batch. Each
 status section expands or collapses independently and displays its link count.
 
-![Early in the batch, one link is saved, one is downloading, and three are waiting](screenshot-progress-early.jpg)
+![Early in the batch, one link is saved, one is downloading, and three are waiting](images/screenshot-progress-early.jpg)
 
 <details>
 <summary>Later progress and finished batch</summary>
 
-![Later in the batch, Completed is collapsed and still shows a count of two](screenshot-progress-late.jpg)
+![Later in the batch, Completed is collapsed and still shows a count of two](images/screenshot-progress-late.jpg)
 
-![Finished batch with an expired link, its console output, and the retry button](screenshot-finished.jpg)
+![Finished batch with an expired link, its console output, and the retry button](images/screenshot-finished.jpg)
 
 </details>
 
-Building on it? See [`AGENTS.md`](AGENTS.md).
+Building on it? See [`AGENTS.md`](../AGENTS.md).
 
 ## Features
 
@@ -99,13 +99,13 @@ If cookies expire, export a fresh file and import it again.
 
 ## Helper scripts
 
-[`scripts/`](scripts/) holds small helpers for feeding links into the batch box.
-[`scripts/apple_notes_xhslinks.sh`](scripts/apple_notes_xhslinks.sh) (macOS)
+[`scripts/`](../scripts/) holds small helpers for feeding links into the batch box.
+[`scripts/apple_notes_xhslinks.sh`](../scripts/apple_notes_xhslinks.sh) (macOS)
 prints every XiaoHongShu / RedNote work link found in your Apple Notes
 (`xhslink.com` short links plus `explore` / `discovery/item` URLs on
 `xiaohongshu.com` and `rednote.com`), ready to paste — handy after sharing
 posts to Notes from an iPhone. See
-[`scripts/README.md`](scripts/README.md).
+[`scripts/README.md`](../scripts/README.md).
 
 ## Where files go
 

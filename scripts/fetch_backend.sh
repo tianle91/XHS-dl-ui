@@ -3,7 +3,7 @@ set -eu
 
 repository=https://github.com/JoeanAmier/XHS-Downloader.git
 revision=dfad51b3d1aac55866802007544f9390ad21553f
-root=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 backend="$root/.backend"
 
 if ! mkdir "$backend" 2>/dev/null; then

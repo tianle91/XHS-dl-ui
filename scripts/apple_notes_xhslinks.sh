@@ -49,7 +49,7 @@ usage() {
 # match reliably, where BSD ``grep`` bracket expressions are unreliable for
 # multibyte characters. Kept as one function so the matching behaviour has a
 # single source of truth — exercised without a Mac via ``--extract`` (see
-# webui/tests/test_apple_notes_script.py).
+# tests/test_apple_notes_script.py).
 #
 # Scheme note: unlike the engine's ``(?:https?://)?`` we require ``https?://``.
 # Notes always store XHS shares with the scheme, and requiring it avoids matching

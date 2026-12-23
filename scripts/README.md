@@ -1,6 +1,6 @@
-# webui/scripts
+# Scripts
 
-Helpers for the [batch Web UI](../README.md).
+Helpers for the [batch Web UI](../docs/usage.md).
 
 ## `extract_cookies.py`
 
@@ -9,9 +9,9 @@ on macOS. Requires Python 3.9+. The Web UI accepts the original `cookies.txt`
 export through its upload control.
 
 ```sh
-python3 webui/scripts/extract_cookies.py
-python3 webui/scripts/extract_cookies.py --copy
-python3 webui/scripts/extract_cookies.py /path/to/cookies.txt --site xiaohongshu.com --copy
+python3 scripts/extract_cookies.py
+python3 scripts/extract_cookies.py --copy
+python3 scripts/extract_cookies.py /path/to/cookies.txt --site xiaohongshu.com --copy
 ```
 
 Defaults to `~/Downloads/cookies.txt` (Netscape format) and `rednote.com`.
@@ -48,9 +48,9 @@ collects all of those in one go so you can batch-download them.
 From this folder:
 
 ```bash
-./webui/scripts/apple_notes_xhslinks.sh                 # print the links to the terminal
-./webui/scripts/apple_notes_xhslinks.sh | pbcopy        # copy them straight to the clipboard
-./webui/scripts/apple_notes_xhslinks.sh > links.txt     # save them to a file
+./scripts/apple_notes_xhslinks.sh                 # print the links to the terminal
+./scripts/apple_notes_xhslinks.sh | pbcopy        # copy them straight to the clipboard
+./scripts/apple_notes_xhslinks.sh > links.txt     # save them to a file
 ```
 
 The **first run** shows a macOS prompt — *"Terminal wants access to control
@@ -79,7 +79,7 @@ that contained a matching work link to Notes' **Recently Deleted** folder:
 
 ### Then, in the Web UI
 
-1. Start the Web UI using the [project setup](../../README.md), then open
+1. Start the Web UI using the [project setup](../README.md), then open
    <http://127.0.0.1:5557>.
 2. Paste the script's output into the **links** box (it accepts many links
    separated by spaces or new lines) and start the batch.
@@ -163,5 +163,5 @@ ignoring unrelated hosts).
 Run it with the rest of the Web UI suite from the repository root:
 
 ```bash
-PYTHONPATH="$PWD/.backend" .venv/bin/python -m unittest discover webui/tests
+PYTHONPATH="$PWD/.backend" .venv/bin/python -m unittest discover tests
 ```

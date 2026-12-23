@@ -1,15 +1,15 @@
 # Working on the Web UI
 
-Developer notes for `webui/`. For what the thing *does*, read
-[`README.md`](README.md). For the request/data flow in detail, read
-[`ARCHITECTURE.md`](ARCHITECTURE.md).
+Contributor notes for XHS-dl-ui. See the [usage guide](docs/usage.md) for
+features and the [architecture notes](docs/architecture.md) for request and data flow.
 
 ## The two rules
 
 ### 1. Stay inside `webui/`
 
-**All UI feature code lives inside `webui/`.** The upstream backend is fetched
-into `.backend/`. Treat its `source/` as a dependency.
+The `webui/` package holds the running application. Setup and helper scripts
+live in `scripts/`, tests in `tests/`, and guides and screenshots in `docs/`.
+The upstream backend is fetched into `.backend/`. Treat its `source/` as a dependency.
 Where the engine lacks a hook, the Web UI sets the attribute on the live
 instance at run time rather than patching the engine:
 
@@ -56,9 +56,9 @@ Concrete don'ts that follow from this:
 
 | File                  | Purpose                                              |
 | --------------------- | ---------------------------------------------------- |
-| `app.py`              | FastAPI app, job runner, `BatchOptions` request model |
-| `index.html`          | The entire frontend: one page, one inline `<script>`  |
-| `__main__.py`         | `python -m webui` entry point (uvicorn)               |
+| `webui/app.py`              | FastAPI app, job runner, `BatchOptions` request model |
+| `webui/index.html`          | The entire frontend: one page, one inline `<script>`  |
+| `webui/__main__.py`         | `python -m webui` entry point (uvicorn)               |
 | `tests/test_options.py` | Backend unit tests (stdlib `unittest`)             |
 | `tests/ui_harness.py` | Frontend harness — **macOS only**, see below          |
 
@@ -145,8 +145,8 @@ browser.
 ## Tests
 
 ```bash
-PYTHONPATH="$PWD/.backend" .venv/bin/python -m unittest discover webui/tests
-.venv/bin/python webui/tests/ui_harness.py  # macOS only
+PYTHONPATH="$PWD/.backend" .venv/bin/python -m unittest discover tests
+.venv/bin/python tests/ui_harness.py  # macOS only
 ```
 
 `tests/test_options.py` covers `BatchOptions` — the boundary between the browser
