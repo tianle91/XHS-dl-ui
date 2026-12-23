@@ -14,21 +14,25 @@ docker compose pull
 docker compose up -d
 ```
 
-Compose uses `ghcr.io/tianle91/xhs-dl-ui:latest` by default. To pin a release, set `XHS_IMAGE=ghcr.io/tianle91/xhs-dl-ui:v0.1.0` in a `.env` file next to `compose.yaml`.
+Compose uses `ghcr.io/tianle91/xhs-dl-ui:latest` by default. To pin a release, set `XHS_IMAGE=ghcr.io/tianle91/xhs-dl-ui:v0.1.1` in a `.env` file next to `compose.yaml`.
 
-Open [http://localhost:5557](http://localhost:5557). Downloads persist in the `downloads` Docker volume at `/downloads` in the container. To copy them to your machine, run `mkdir -p Downloads` followed by `docker compose cp xhs-dl-ui:/downloads/. ./Downloads/`.
+Open [http://localhost:5557](http://localhost:5557). Compose binds the port to loopback by default. Set `XHS_PORT` to change the host port or `XHS_BIND_HOST` to bind to another interface. For remote access, keep the default binding and put the UI behind an authenticated HTTPS reverse proxy or use a private tunnel. The app has no built-in sign-in.
 
-To write directly to a folder on the Docker host, create a folder writable by the account running the container and add a `compose.override.yaml` next to `compose.yaml`. Replace `1000:1000` with the host directory owner's numeric UID and GID.
+### Download storage
 
-```yaml
-services:
-  xhs-dl-ui:
-    user: "1000:1000"
-    volumes:
-      - ./Downloads:/downloads
+The container saves files in `/downloads`. By default, Compose mounts its `downloads` named volume there. To expose the files in a regular folder on the Docker host, create the folder and set `XHS_DOWNLOADS` in the `.env` file next to `compose.yaml`.
+
+```sh
+mkdir -p Downloads
 ```
 
-Compose binds the port to loopback by default. Set `XHS_PORT` to change the host port or `XHS_BIND_HOST` to bind to another interface. For remote access, keep the default binding and put the UI behind an authenticated HTTPS reverse proxy or use a private tunnel. The app has no built-in sign-in. Use one instance per download directory. Downloads persist across restarts, while the active queue and its logs are held in memory.
+```dotenv
+XHS_DOWNLOADS=./Downloads
+```
+
+Run `docker compose up -d` to apply the mount. Use `./` for a relative host path or set an absolute path such as `/srv/rednote/downloads`. On Linux, make the folder writable by UID `1000` or GID `1000`, the container's default user and group.
+
+If you already have downloads in the named volume, copy them out **before** switching the mount. With the original container in place, run `mkdir -p Downloads` followed by `docker compose cp xhs-dl-ui:/downloads/. ./Downloads/`. Then set `XHS_DOWNLOADS` and recreate the container. Use one instance per download directory. Files persist across restarts, and the active queue and logs are held in memory.
 
 ## Run locally
 

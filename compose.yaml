@@ -5,7 +5,7 @@ services:
     ports:
       - "${XHS_BIND_HOST:-127.0.0.1}:${XHS_PORT:-5557}:5557"
     volumes:
-      - downloads:/downloads
+      - "${XHS_DOWNLOADS:-downloads}:/downloads"
 
 volumes:
   downloads:
