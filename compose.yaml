@@ -1,6 +1,6 @@
 services:
   xhs-dl-ui:
-    build: .
+    image: "${XHS_IMAGE:-ghcr.io/tianle91/xhs-dl-ui:latest}"
     restart: unless-stopped
     ports:
       - "${XHS_BIND_HOST:-127.0.0.1}:${XHS_PORT:-5557}:5557"

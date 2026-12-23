@@ -6,9 +6,21 @@ The UI runs the original [XHS-Downloader](https://github.com/JoeanAmier/XHS-Down
 
 ## Docker Compose
 
+Download `compose.yaml` from the [latest release](https://github.com/tianle91/XHS-dl-ui/releases/latest) to your deployment host. You can also download it with an authenticated GitHub CLI.
+
 ```sh
-docker compose up --build -d
+gh release download --repo tianle91/XHS-dl-ui --pattern compose.yaml
 ```
+
+The image is private. Sign in to GHCR with a GitHub account that can read the package and a [classic personal access token with `read:packages`](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry#authenticating-with-a-personal-access-token-classic). Enter the token at the password prompt.
+
+```sh
+docker login ghcr.io --username YOUR_GITHUB_USERNAME
+docker compose pull
+docker compose up -d
+```
+
+Compose uses `ghcr.io/tianle91/xhs-dl-ui:latest` by default. To pin a release, set `XHS_IMAGE=ghcr.io/tianle91/xhs-dl-ui:v0.1.0` in a `.env` file next to `compose.yaml`.
 
 Open [http://localhost:5557](http://localhost:5557). Downloads persist in the `downloads` Docker volume at `/downloads` in the container. To copy them to your machine, run `mkdir -p Downloads` followed by `docker compose cp xhs-dl-ui:/downloads/. ./Downloads/`.
 
@@ -48,6 +60,15 @@ PYTHONPATH="$PWD/.backend" .venv/bin/python -m unittest discover tests
 ```
 
 The [architecture notes](docs/architecture.md) describe the engine integration. To update the engine, change the revision in [`fetch_backend.sh`](scripts/fetch_backend.sh), move the existing `.backend` checkout aside, and rerun local setup and the tests. Rebuild the Docker image to pick up the new revision.
+
+To run an image built from your checkout, use a separate local image tag.
+
+```sh
+docker build -t xhs-dl-ui:local .
+XHS_IMAGE=xhs-dl-ui:local docker compose up -d --pull never
+```
+
+Pushing a version tag such as `v0.1.0` publishes Linux `amd64` and `arm64` images to GHCR. The workflow attaches `compose.yaml` and a corresponding source archive to the GitHub release.
 
 ## License
 
