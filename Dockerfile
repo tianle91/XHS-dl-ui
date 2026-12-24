@@ -25,7 +25,7 @@ COPY --from=build /opt/venv /opt/venv
 COPY --from=build /app/.backend/source .backend/source
 COPY --from=build /app/.backend/locale .backend/locale
 COPY --from=build /app/.backend/static .backend/static
-COPY LICENSE .
+COPY LICENSE VERSION ./
 COPY webui webui
 COPY scripts/docker_entrypoint.py scripts/docker_entrypoint.py
 
