@@ -1,6 +1,7 @@
 *
 !Dockerfile
 !LICENSE
+!VERSION
 !webui/
 !webui/__init__.py
 !webui/__main__.py

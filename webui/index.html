@@ -307,7 +307,7 @@ https://www.xiaohongshu.com/discovery/item/xxxx?xsec_token=xxxx"></textarea>
   <footer>
     Powered by the <a href="https://github.com/JoeanAmier/XHS-Downloader" target="_blank" rel="noopener">XHS-Downloader</a> engine ·
     For personal, authorised use only.<br />
-    Your options are remembered in this browser.
+    <span id="appVersion"></span>Your options are remembered in this browser.
   </footer>
 </div>
 
@@ -489,13 +489,12 @@ function removeCookieFile() {
   syncStartBtn();
 }
 
-// The server decides where files go; show the resolved path so it is never a
-// mystery which folder just filled up.
-async function showDownloadDir() {
+async function showServerInfo() {
   try {
     const res = await fetch("/api/fields");
-    const { download_dir } = await res.json();
+    const { download_dir, version } = await res.json();
     $("downloadDir").textContent = download_dir;
+    if (version) $("appVersion").textContent = `v${version} · `;
   } catch (e) {
     $("downloadDir").textContent = "(could not reach the server)";
   }
@@ -546,7 +545,7 @@ renderDateFormats();
 loadSettings();
 renderChips();
 watchSettings();
-showDownloadDir();
+showServerInfo();
 
 let retryLinks = [];
 

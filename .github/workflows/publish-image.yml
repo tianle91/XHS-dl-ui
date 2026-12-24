@@ -39,6 +39,14 @@ jobs:
           persist-credentials: false
           ref: refs/tags/${{ env.RELEASE_TAG }}
 
+      - name: Check VERSION against the release tag
+        run: |
+          expected_tag="v$(cat VERSION)"
+          if [[ "$RELEASE_TAG" != "$expected_tag" ]]; then
+            printf 'Release tag %s does not match VERSION (expected %s).\n' "$RELEASE_TAG" "$expected_tag" >&2
+            exit 1
+          fi
+
       - name: Archive corresponding source
         run: |
           prefix="xhs-dl-ui-$RELEASE_TAG"
@@ -96,7 +104,7 @@ jobs:
           docker compose up -d
           curl --fail --silent --show-error --retry 15 --retry-all-errors --retry-delay 1 --max-time 3 \
             http://127.0.0.1:5557/api/fields \
-            | jq -e '.download_dir == "/downloads"'
+            | jq -e --arg version "${RELEASE_TAG#v}" '.download_dir == "/downloads" and .version == $version'
 
           docker compose exec -T xhs-dl-ui awk '
             /^Uid:/ { uid = $2 }

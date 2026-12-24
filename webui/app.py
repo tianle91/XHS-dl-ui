@@ -49,6 +49,7 @@ from .cookies import parse_cookies_txt
 HERE = Path(__file__).resolve().parent
 INDEX_HTML = HERE.joinpath("index.html")
 REPO_ROOT = HERE.parent
+VERSION = REPO_ROOT.joinpath("VERSION").read_text(encoding="utf-8").strip()
 
 # Where finished files are written. Every batch writes into this one directory,
 # so re-running a batch finds the folders it already created and skips them.
@@ -665,7 +666,7 @@ def _cleanup_expired() -> None:
 # FastAPI app
 # --------------------------------------------------------------------------- #
 
-app = FastAPI(title="XHS-Downloader Web UI", docs_url=None, redoc_url=None)
+app = FastAPI(title="XHS-Downloader Web UI", version=VERSION, docs_url=None, redoc_url=None)
 
 
 class CookieImport(BaseModel):
@@ -695,6 +696,7 @@ async def fields() -> JSONResponse:
             "image_formats": sorted(VALID_IMAGE_FORMATS),
             "video_preferences": sorted(VALID_VIDEO_PREFERENCE),
             "download_dir": str(DOWNLOAD_DIR),
+            "version": VERSION,
         }
     )
 

@@ -97,7 +97,7 @@ class El {
 const DOM = {};
 for (const id of ["fieldChips","namePreviewWrap","namePreview","date_format","startBtn",
                   "links","image_format","video_preference","proxy","progressCard",
-                  "resultBanner","barFill","progressTitle","downloadDir",
+                  "resultBanner","barFill","progressTitle","downloadDir","appVersion",
                   "stProgress","stSuccess","stSkipped","stFailed","resetBtn","overwrite",
                   "failedBox","failedCount","failedList","retryBtn",
                   "queueCard",
@@ -322,6 +322,11 @@ return JSON.stringify({ log: out });
 
 
 RUN6 = """
+fetch = async () => ({ json: async () => ({ download_dir: "/downloads", version: "1.2.3" }) });
+await showServerInfo();
+check("server version is shown in the footer", DOM.appVersion.textContent === "v1.2.3 · ");
+check("server download directory is still shown", DOM.downloadDir.textContent === "/downloads");
+
 const pick = (content, size = content.length) => {
   DOM.cookieFile.files = [{ size, text: async () => content }];
 };
@@ -400,7 +405,7 @@ if shutil.which("node"):
     if result.returncode:
         raise SystemExit(f"Async JS error:\n{result.stderr}")
     outcome = json.loads(result.stdout)
-    print("--- async cookie upload")
+    print("--- server info and async cookie upload")
     print("\n".join(outcome["log"]))
     results.extend(outcome["log"])
 
