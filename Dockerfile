@@ -15,7 +15,10 @@ ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \
     XHS_WEBUI_HOST=0.0.0.0 \
     XHS_WEBUI_PORT=5557 \
-    XHS_WEBUI_DOWNLOAD_DIR=/downloads
+    XHS_WEBUI_DOWNLOAD_DIR=/downloads \
+    PUID=1000 \
+    PGID=1000 \
+    CHOWN_DIRS=true
 
 WORKDIR /app
 COPY --from=build /opt/venv /opt/venv
@@ -24,11 +27,13 @@ COPY --from=build /app/.backend/locale .backend/locale
 COPY --from=build /app/.backend/static .backend/static
 COPY LICENSE .
 COPY webui webui
+COPY scripts/docker_entrypoint.py scripts/docker_entrypoint.py
 
-RUN useradd --uid 1000 --user-group --create-home downloader \
-    && install -d -o downloader -g downloader /downloads /app/.backend/Volume
-USER downloader
-RUN python -c 'from webui.app import app'
+# An explicit Docker user can create the engine's Temp dir without root setup.
+RUN install -d -o 1000 -g 1000 /downloads \
+    && install -d -m 1777 /app/.backend/Volume \
+    && python -c 'from webui.app import app'
 
 EXPOSE 5557
+ENTRYPOINT ["python", "/app/scripts/docker_entrypoint.py"]
 CMD ["python", "-m", "webui"]

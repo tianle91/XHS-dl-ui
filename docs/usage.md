@@ -148,10 +148,40 @@ The resolved path is shown at the top of the page.
 
 ### Download permissions
 
-On Linux, the container writes as UID `1000` and GID `1000`. If your host
-account uses different IDs, grant UID `1000` or GID `1000` write access to the
-download folder. Use one instance per download directory. Files persist across
-restarts, and the active queue and logs are held in memory.
+The container starts with root privileges to create the download directory and
+recursively set its owner, including existing files. It then runs the Web UI
+as the configured non-root user. Use a dedicated download folder because
+ownership changes apply to the host bind mount.
+
+| Container variable | Default | Purpose |
+| ------------------ | ------- | ------- |
+| `PUID` | `1000` | Nonzero numeric user ID for the Web UI and its downloads |
+| `PGID` | `1000` | Numeric group ID for the Web UI and its downloads |
+| `CHOWN_DIRS` | `true` | Set to `"false"` to preserve ownership of the download mount and its contents |
+
+On Synology, run `id YOUR_NAS_USER` on the NAS to find the account's UID and
+GID. Add these settings under the `xhs-dl-ui` service in `compose.yaml`, or
+set them in Container Manager. Replace the example IDs with your account's IDs.
+
+```yaml
+    environment:
+      PUID: "1026"
+      PGID: "100"
+      CHOWN_DIRS: "false"
+```
+
+Use `CHOWN_DIRS: "false"` when managing ownership or shared-folder ACLs in DSM.
+Grant that NAS account read and write access to the mapped folder and its
+contents in DSM, and mount it read/write in Container Manager. For automatic
+ownership correction on a dedicated folder, omit `CHOWN_DIRS` or set it to
+`"true"`. If startup logs report that ownership correction failed, verify
+write access on the host before retrying downloads.
+
+An explicit non-root Docker `user:` or `--user` uses the supplied identity
+and skips ownership setup. Grant it access to the download mount on the host.
+
+Use one instance per download directory. Files persist across restarts, and
+the active queue and logs are held in memory.
 
 ### Image versions and remote access
 

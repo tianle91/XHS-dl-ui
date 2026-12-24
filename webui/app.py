@@ -20,6 +20,7 @@ Run with::
 from __future__ import annotations
 
 import asyncio
+import os
 import re
 import shutil
 import tempfile
@@ -27,6 +28,7 @@ import time
 from collections import deque
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from errno import EROFS
 from json import JSONDecodeError, dump
 from os import getenv
 from pathlib import Path
@@ -436,13 +438,34 @@ def _folder_stats(folder: Path) -> tuple[int, int]:
     return len(files), sum(p.stat().st_size for p in files)
 
 
+def _is_permission_error(exc: Exception) -> bool:
+    return isinstance(exc, PermissionError) or (
+        isinstance(exc, OSError) and exc.errno == EROFS
+    )
+
+
+def _permission_detail(exc: OSError, path: Path) -> str:
+    identity = (
+        f" (UID:GID {os.geteuid()}:{os.getegid()})"
+        if hasattr(os, "geteuid") else ""
+    )
+    return (
+        f"Cannot access {str(exc.filename or path)!r}: {exc.strerror or exc}. "
+        f"Give the app user{identity} write and traverse access. "
+        "For Docker, check the host folder's ownership and ACLs, the read/write "
+        "mount mode, and the PUID/PGID settings."
+    )
+
+
 async def _run_job(job: Job, options: BatchOptions) -> None:
     async with ENGINE_LOCK:
         job.status = "running"
         # The engine writes its ExploreData.db under ``work_path``; media does
         # not go here. Throwaway, so the download folder stays free of DB files.
-        work_path = Path(tempfile.mkdtemp(prefix="xhs_webui_"))
+        work_path = None
+        permission_detail = None
         try:
+            work_path = Path(tempfile.mkdtemp(prefix="xhs_webui_"))
             DOWNLOAD_DIR.mkdir(parents=True, exist_ok=True)
             async with XHS(**options.engine_kwargs(work_path)) as xhs:
                 if options.cookies_txt:
@@ -491,73 +514,85 @@ async def _run_job(job: Job, options: BatchOptions) -> None:
                         capture.write(f"Failed {token}: {entry.detail}")
                         continue
 
-                    # Checked before resolving, so re-running a batch of short
-                    # links costs no redirect requests at all.
-                    if not options.overwrite and _has_media(folder):
-                        job.skipped += 1
-                        entry.detail = f"{folder.name} already has files"
-                        entry.set_state("skipped")
-                        capture.write(f"Skipping {token}: {folder.name} already has files")
-                        job.done += 1
-                        continue
-
-                    entry.set_state("working")
-                    resolved = await xhs.extract_links(token)
-                    if not resolved:
-                        job.failed += 1
-                        job.done += 1
-                        job.failed_links.append(token)
-                        entry.detail = await _unresolved_link_detail(xhs, token)
-                        entry.set_state("failed")
-                        capture.write(f"Failed {token}: {entry.detail}")
-                        continue
-
-                    folder.mkdir(parents=True, exist_ok=True)
-                    xhs.downloader.folder = folder
                     try:
-                        result = await xhs.extract(resolved[0], True, None, True)
-                    except JSONDecodeError as exc:
-                        capture.write(
-                            f"Failed {token}: could not parse the page's embedded "
-                            "note data. Open the full shared link in your browser "
-                            "and check whether the note is available or requires "
-                            "login/verification. If it opens there, refresh the "
-                            f"Cookie option from that site and retry one link "
-                            f"before the full batch. Details: {exc!r}"
-                        )
-                        entry.detail = "page note data could not be parsed"
-                        result = []
-                    except Exception as exc:  # noqa: BLE001 - surface to the user
-                        capture.write(f"Error processing {token}: {exc!r}")
-                        entry.detail = f"{exc!r}"
-                        result = []
+                        # Checked before resolving, so re-running a batch of short
+                        # links costs no redirect requests at all.
+                        if not options.overwrite and _has_media(folder):
+                            job.skipped += 1
+                            entry.detail = f"{folder.name} already has files"
+                            entry.set_state("skipped")
+                            capture.write(f"Skipping {token}: {folder.name} already has files")
+                            job.done += 1
+                            continue
 
-                    # Couples us to the engine's data keys: if "作品ID" is ever
-                    # renamed, every work silently becomes a failure rather than
-                    # raising. Deliberate -- these keys are the engine's public
-                    # shape, used by its own recorder -- but that is the failure
-                    # mode to look for if a whole batch starts "failing".
-                    valid = [item for item in (result or []) if item and item.get("作品ID")]
-                    if valid:
-                        if options.include_metadata:
-                            _write_metadata(folder, valid)
-                        # Walks the folder and stats every file: off the event
-                        # loop, so a large work does not stall status polls.
-                        count, size = await asyncio.to_thread(_folder_stats, folder)
-                        entry.files = count
-                        entry.size = size
-                        job.file_count += count
-                        job.size_bytes += size
-                        job.success += 1
-                        entry.set_state("done")
-                    else:
+                        entry.set_state("working")
+                        resolved = await xhs.extract_links(token)
+                        if not resolved:
+                            entry.detail = await _unresolved_link_detail(xhs, token)
+                            job.failed += 1
+                            job.done += 1
+                            job.failed_links.append(token)
+                            entry.set_state("failed")
+                            capture.write(f"Failed {token}: {entry.detail}")
+                            continue
+
+                        folder.mkdir(parents=True, exist_ok=True)
+                        xhs.downloader.folder = folder
+                        try:
+                            result = await xhs.extract(resolved[0], True, None, True)
+                        except JSONDecodeError as exc:
+                            capture.write(
+                                f"Failed {token}: could not parse the page's embedded "
+                                "note data. Open the full shared link in your browser "
+                                "and check whether the note is available or requires "
+                                "login/verification. If it opens there, refresh the "
+                                f"Cookie option from that site and retry one link "
+                                f"before the full batch. Details: {exc!r}"
+                            )
+                            entry.detail = "page note data could not be parsed"
+                            result = []
+                        except Exception as exc:  # noqa: BLE001 - surface to the user
+                            if _is_permission_error(exc):
+                                raise
+                            capture.write(f"Error processing {token}: {exc!r}")
+                            entry.detail = f"{exc!r}"
+                            result = []
+
+                        # Couples us to the engine's data keys: if "作品ID" is ever
+                        # renamed, every work silently becomes a failure rather than
+                        # raising. Deliberate -- these keys are the engine's public
+                        # shape, used by its own recorder -- but that is the failure
+                        # mode to look for if a whole batch starts "failing".
+                        valid = [item for item in (result or []) if item and item.get("作品ID")]
+                        if valid:
+                            if options.include_metadata:
+                                _write_metadata(folder, valid)
+                            # Walks the folder and stats every file: off the event
+                            # loop, so a large work does not stall status polls.
+                            count, size = await asyncio.to_thread(_folder_stats, folder)
+                            entry.files = count
+                            entry.size = size
+                            job.file_count += count
+                            job.size_bytes += size
+                            job.success += 1
+                            entry.set_state("done")
+                        else:
+                            entry.set_state("failed")
+                            entry.detail = entry.detail or "no media found for this link"
+                            # The pasted link, not the resolved one: retry re-submits
+                            # exactly what the user gave us.
+                            _discard_if_no_media(folder)
+                            job.failed += 1
+                            job.failed_links.append(token)
+                    except OSError as exc:
+                        if not _is_permission_error(exc):
+                            raise
+                        permission_detail = _permission_detail(exc, folder)
+                        entry.detail = permission_detail
                         entry.set_state("failed")
-                        entry.detail = entry.detail or "no media found for this link"
-                        # The pasted link, not the resolved one: retry re-submits
-                        # exactly what the user gave us.
                         job.failed += 1
                         job.failed_links.append(token)
-                        _discard_if_no_media(folder)
+                        capture.write(f"Failed {token}: {permission_detail}")
                     job.done += 1
 
                 capture.entry = None
@@ -570,7 +605,7 @@ async def _run_job(job: Job, options: BatchOptions) -> None:
 
             if not job.success and not job.skipped:
                 job.status = "error"
-                job.error = (
+                job.error = permission_detail or (
                     "Nothing was downloaded. The links may be invalid/expired, "
                     "or every enabled media type was filtered out. A Cookie can "
                     "help with restricted or high-resolution content."
@@ -580,9 +615,13 @@ async def _run_job(job: Job, options: BatchOptions) -> None:
             job.status = "done"
         except Exception as exc:  # noqa: BLE001
             job.status = "error"
-            job.error = f"Unexpected error: {exc!r}"
+            job.error = (
+                _permission_detail(exc, DOWNLOAD_DIR)
+                if _is_permission_error(exc) else f"Unexpected error: {exc!r}"
+            )
         finally:
-            shutil.rmtree(work_path, ignore_errors=True)
+            if work_path is not None:
+                shutil.rmtree(work_path, ignore_errors=True)
             if job.finished():
                 job.finished_at = time.monotonic()
             _cleanup_expired()

@@ -3,6 +3,7 @@
 import tempfile
 import time
 import unittest
+from errno import EACCES, EROFS
 from json import JSONDecodeError, loads
 from pathlib import Path
 from types import SimpleNamespace
@@ -20,6 +21,84 @@ from webui.app import (
 
 
 class JobErrorsTest(unittest.IsolatedAsyncioTestCase):
+    async def test_download_root_permission_error_tells_user_how_to_fix_mount(self):
+        root = MagicMock(spec=Path)
+        root.mkdir.side_effect = PermissionError(EACCES, "Permission denied", "/downloads")
+        job = Job(id="denied-mount")
+
+        with (
+            patch("webui.app.DOWNLOAD_DIR", root),
+            patch("webui.app.XHS") as engine,
+        ):
+            await _run_job(job, BatchOptions(links="https://xhslink.com/o/denied"))
+
+        engine.assert_not_called()
+        self.assertEqual(job.status, "error")
+        self.assertIn("/downloads", job.error)
+        self.assertIn("Permission denied", job.error)
+        self.assertIn("PUID/PGID", job.error)
+        self.assertIsNotNone(job.finished_at)
+
+    async def test_read_only_link_is_retryable_and_batch_continues(self):
+        first = "https://www.rednote.com/discovery/item/read-only"
+        second = "https://www.rednote.com/discovery/item/writable"
+        engine = MagicMock()
+        engine.extract_links = AsyncMock(side_effect=lambda url: [url])
+        engine.extract = AsyncMock(return_value=[{"作品ID": "writable"}])
+        context = MagicMock()
+        context.__aenter__ = AsyncMock(return_value=engine)
+        context.__aexit__ = AsyncMock(return_value=False)
+        job = Job(id="read-only-link")
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            denied = root / folder_for_link(first)
+            mkdir = Path.mkdir
+
+            def mkdir_except_denied(path, *args, **kwargs):
+                if path == denied:
+                    raise OSError(EROFS, "Read-only file system", path)
+                return mkdir(path, *args, **kwargs)
+
+            with (
+                patch("webui.app.DOWNLOAD_DIR", root),
+                patch("webui.app.XHS", return_value=context),
+                patch.object(Path, "mkdir", mkdir_except_denied),
+            ):
+                await _run_job(job, BatchOptions(links=f"{first} {second}"))
+
+        self.assertEqual(job.status, "done")
+        self.assertEqual((job.total, job.done, job.failed, job.success), (2, 2, 1, 1))
+        self.assertEqual(job.failed_links, [first])
+        self.assertIn(str(denied), job.links[0].detail)
+        self.assertIn("Read-only file system", job.links[0].detail)
+        self.assertIn("PUID/PGID", job.links[0].logs[0])
+        engine.extract.assert_awaited_once_with(second, True, None, True)
+
+    async def test_permission_error_from_engine_takes_precedence_over_generic_job_error(self):
+        link = "https://www.rednote.com/discovery/item/denied"
+        engine = MagicMock()
+        engine.extract_links = AsyncMock(return_value=[link])
+        engine.extract = AsyncMock(
+            side_effect=PermissionError(EACCES, "Permission denied", "/downloads/denied.jpg")
+        )
+        context = MagicMock()
+        context.__aenter__ = AsyncMock(return_value=engine)
+        context.__aexit__ = AsyncMock(return_value=False)
+        job = Job(id="denied-media")
+
+        with tempfile.TemporaryDirectory() as directory:
+            with (
+                patch("webui.app.DOWNLOAD_DIR", Path(directory)),
+                patch("webui.app.XHS", return_value=context),
+            ):
+                await _run_job(job, BatchOptions(links=link))
+
+        self.assertEqual(job.status, "error")
+        self.assertEqual(job.failed_links, [link])
+        self.assertEqual(job.error, job.links[0].detail)
+        self.assertIn("/downloads/denied.jpg", job.error)
+
     async def test_prose_and_malformed_urls_do_not_abort_the_batch(self):
         link = "https://xhslink.com/o/already-saved"
         malformed = "https://[/xhslink.com/o/invalid"

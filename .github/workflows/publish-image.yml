@@ -84,21 +84,28 @@ jobs:
               | jq -e --arg revision "$revision" '.config.Labels["org.opencontainers.image.revision"] == $revision'
           done
 
+          sh tests/docker_permissions.sh "$IMAGE:$RELEASE_TAG"
+
           deployment=$(mktemp -d)
           cp compose.yaml "$deployment/"
           cd "$deployment"
           printf 'services:\n  xhs-dl-ui:\n    image: %s\n' "$IMAGE:$RELEASE_TAG" > compose.override.yaml
           mkdir Downloads
-          sudo chown 1000:1000 Downloads
+          sudo chown 0:0 Downloads
           trap 'docker compose down' EXIT
           docker compose up -d
           curl --fail --silent --show-error --retry 15 --retry-all-errors --retry-delay 1 --max-time 3 \
             http://127.0.0.1:5557/api/fields \
             | jq -e '.download_dir == "/downloads"'
 
-          docker compose exec -T xhs-dl-ui \
+          docker compose exec -T xhs-dl-ui awk '
+            /^Uid:/ { uid = $2 }
+            /^Gid:/ { gid = $2 }
+            END { exit !(uid == 1000 && gid == 1000) }
+          ' /proc/1/status
+          docker compose exec -T --user 1000:1000 xhs-dl-ui \
             python -c 'from pathlib import Path; Path("/downloads/bind-test").touch()'
-          test -f Downloads/bind-test
+          test "$(stat -c %u:%g Downloads/bind-test)" = "1000:1000"
 
       - name: Promote the verified image
         run: docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE:$RELEASE_TAG"
