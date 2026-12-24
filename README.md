@@ -22,7 +22,7 @@ mkdir -p Downloads
 docker compose up -d
 ```
 
-Open [http://localhost:5557](http://localhost:5557). On Linux, `Downloads` must be writable by UID `1000` or GID `1000`. See [Docker configuration](docs/usage.md#docker-configuration) for remote access.
+Open [http://localhost:5557](http://localhost:5557). The container sets ownership on `Downloads` at startup and runs the Web UI as UID:GID `1000:1000` by default. See [Docker configuration](docs/usage.md#docker-configuration) for Synology, custom IDs, and remote access.
 
 ## Run locally
 

@@ -9,3 +9,4 @@
 !webui/index.html
 !scripts/
 !scripts/fetch_backend.sh
+!scripts/docker_entrypoint.py
