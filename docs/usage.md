@@ -7,17 +7,19 @@ disk** — one folder per link, all inside a single download directory.
 The UI uses the original [XHS-Downloader](https://github.com/JoeanAmier/XHS-Downloader)
 engine. The [project README](../README.md) covers local setup and Docker hosting.
 
-These screenshots from the original fork show a sample five-link batch. Each
-status section expands or collapses independently and displays its link count.
+These screenshots show a sample five-link batch. Each status section expands
+or collapses independently and displays its link count. Use **Theme** in the
+header to choose **Light**, **Dark**, or **System**. System follows your device's
+appearance, and the browser remembers your choice.
 
-![Early in the batch, one link is saved, one is downloading, and three are waiting](images/screenshot-progress-early.jpg)
+![In Light mode, one link is saved, one is downloading, and three are waiting](images/screenshot-progress-early.jpg)
 
 <details>
 <summary>Later progress and finished batch</summary>
 
 ![Later in the batch, Completed is collapsed and still shows a count of two](images/screenshot-progress-late.jpg)
 
-![Finished batch with an expired link, its console output, and the retry button](images/screenshot-finished.jpg)
+![Finished batch in Dark mode with an expired link, its console output, and the retry button](images/screenshot-finished.jpg)
 
 </details>
 
