@@ -98,7 +98,7 @@ const DOM = {};
 for (const id of ["fieldChips","namePreviewWrap","namePreview","date_format","startBtn",
                   "links","image_format","video_preference","proxy","progressCard",
                   "resultBanner","barFill","progressTitle","downloadDir","appVersion",
-                  "stProgress","stSuccess","stSkipped","stFailed","resetBtn","overwrite",
+                  "stProgress","stSuccess","stSkipped","stFailed","resetBtn","themeSelect","overwrite",
                   "failedBox","failedCount","failedList","retryBtn",
                   "queueCard",
                   "cookieFile","cookieFileBtn","cookieFileStatus","removeCookiesBtn"]) DOM[id] = new El(id);
@@ -114,13 +114,37 @@ const localStorage = {
   setItem: (k, v) => { _store[k] = String(v); },
   removeItem: (k) => { delete _store[k]; },
 };
-const document = { getElementById: (id) => DOM[id], createElement: (t) => new El("__" + t) };
+const document = {
+  documentElement: { dataset: {} },
+  getElementById: (id) => DOM[id],
+  createElement: (t) => new El("__" + t)
+};
 const location = { reload: () => { _store.__reloaded = "1"; } };
-const window = {}; const alert = () => {}; let fetch = () => {};
+const systemTheme = {
+  matches: false,
+  addEventListener: (event, listener) => { systemTheme[event] = listener; },
+};
+const window = { matchMedia: () => systemTheme };
+const alert = () => {}; let fetch = () => {};
 const setInterval = () => {}; const clearInterval = () => {};
 """
 
 RUN1 = """
+const currentTheme = () => document.documentElement.dataset.theme;
+check("theme follows a light system by default", DOM.themeSelect.value === "system" && currentTheme() === "light");
+systemTheme.matches = true;
+systemTheme.change();
+check("system theme updates when the system switches to dark", currentTheme() === "dark");
+DOM.themeSelect.value = "light";
+DOM.themeSelect.fire("change");
+systemTheme.change();
+check("manual light theme overrides the system", currentTheme() === "light");
+check("manual theme persists separately from job options",
+  localStorage.getItem(THEME_KEY) === "light" && !("theme" in collectOptions()));
+DOM.themeSelect.value = "dark";
+DOM.themeSelect.fire("change");
+check("dark theme can be selected manually", currentTheme() === "dark");
+
 const chips = () => DOM.fieldChips.children;
 const clickChip = (label) => chips().find((c) => c.innerHTML.startsWith(label)).onclick();
 const preview = () => DOM.namePreviewWrap._classes.has("warn")
@@ -160,16 +184,20 @@ check("links are NOT persisted", !("links" in saved), Object.keys(saved).join(",
 check("no cookie field is persisted", !("cookie" in saved), Object.keys(saved).join(","));
 
 const snapshot = localStorage.getItem(KEY);
+const themeSnapshot = localStorage.getItem(THEME_KEY);
 
 // Reset clears storage and reloads.
 resetSettings();
 check("reset clears storage", localStorage.getItem(KEY) === null);
+check("reset clears the theme preference", localStorage.getItem(THEME_KEY) === null);
 check("reset reloads the page", _store.__reloaded === "1");
 
-return JSON.stringify({ log: out, saved: snapshot });
+return JSON.stringify({ log: out, saved: snapshot, theme: themeSnapshot });
 """
 
 RUN2 = """
+check("theme preference restored on reload",
+  DOM.themeSelect.value === "dark" && document.documentElement.dataset.theme === "dark");
 const preview = () => DOM.namePreview.textContent;
 check("chip order restored", JSON.stringify(selected) === '["title","publish_time"]', JSON.stringify(selected));
 check("date format restored", DOM.date_format.value === "date_compact", DOM.date_format.value);
@@ -390,7 +418,9 @@ def boot(label: str, tests: str, seed: dict) -> dict:
 KEY = "xhs-webui-settings-v2"
 
 first = boot("boot 1: fresh browser, drive the UI", RUN1, {})
-boot("boot 2: reopened with the saved settings", RUN2, {KEY: first["saved"]})
+boot("boot 2: reopened with the saved settings", RUN2, {
+    KEY: first["saved"], "xhs-webui-theme": first["theme"],
+})
 stale = json.dumps({"name_fields": ["title", "no_such_field"], "date_format": "%Y/%m/%d",
                     "proxy": 42, "image_format": "GIF"})
 boot("boot 3: storage holds stale/corrupt values from an older build", RUN3, {KEY: stale})
